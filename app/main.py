@@ -1,9 +1,9 @@
 from fastapi import FastAPI
-from app.modules.fees.router import router as fees_router
+
 from app.modules.biller_catalog.router import router as biller_catalog_router
+from app.modules.fees.router import router as fees_router
 from app.modules.fraud.router import router as fraud_router
 from app.modules.idempotency.router import router as idempotency_router
-
 
 app = FastAPI(
     title="PayLink",

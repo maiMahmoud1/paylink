@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 
 
 class FeeStrategy(ABC):
@@ -30,7 +30,7 @@ class MobileFeeStrategy(FeeStrategy):
 class InternetFeeStrategy(FeeStrategy):
 
     def calculate(self, amount: Decimal) -> Decimal:
-        if amount <= Decimal("200"):
+        if amount <= Decimal(200):
             return Decimal("2.00")
 
         return Decimal("4.00")

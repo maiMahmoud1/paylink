@@ -21,8 +21,8 @@ def test_biller_catalog_create_biller_and_service():
     created_service = service.create_service(biller["id"], {
         "name": "Electricity",
         "required_fields": ["meter_number"],
-        "min_amount": Decimal("5"),
-        "max_amount": Decimal("10000")
+        "min_amount": Decimal(5),
+        "max_amount": Decimal(10000)
     })
 
     assert created_service["name"] == "Electricity"
@@ -31,7 +31,7 @@ def test_biller_catalog_create_biller_and_service():
 def test_fee_calculation():
     service = FeeService()
 
-    result = service.calculate_fee("mobile", Decimal("100"))
+    result = service.calculate_fee("mobile", Decimal(100))
 
     assert result["fee_amount"] == Decimal("1.50")
     assert result["total_amount"] == Decimal("101.50")
@@ -40,8 +40,8 @@ def test_fee_calculation():
 def test_fraud_allows_valid_payment():
     service = FraudService()
 
-    allowed, message = service.check_payment(
-        1001, Decimal("100"), "basic"
+    allowed, _message = service.check_payment(
+        1001, Decimal(100), "basic"
     )
 
     assert allowed is True
@@ -51,7 +51,7 @@ def test_fraud_blocks_sixth_attempt():
     service = FraudService()
 
     results = [
-        service.check_payment(1002, Decimal("100"), "basic")
+        service.check_payment(1002, Decimal(100), "basic")
         for _ in range(6)
     ]
 
@@ -92,9 +92,9 @@ def test_fraud_daily_limit_basic():
 
     allowed, message = service.check_payment(
         2001,
-        Decimal("100"),
+        Decimal(100),
         "basic",
-        daily_total=Decimal("4950")
+        daily_total=Decimal(4950)
     )
 
     assert allowed is False
@@ -104,11 +104,11 @@ def test_fraud_daily_limit_basic():
 def test_fraud_daily_limit_verified():
     service = FraudService()
 
-    allowed, message = service.check_payment(
+    allowed, _message = service.check_payment(
         2002,
-        Decimal("100"),
+        Decimal(100),
         "verified",
-        daily_total=Decimal("20000")
+        daily_total=Decimal(20000)
     )
 
     assert allowed is True
@@ -116,7 +116,7 @@ def test_fraud_daily_limit_verified():
 def test_fixed_fee():
     service = FeeService()
 
-    result = service.calculate_fee("electricity", Decimal("150"))
+    result = service.calculate_fee("electricity", Decimal(150))
 
     assert result["fee_amount"] == Decimal("2.50")
 
@@ -124,8 +124,8 @@ def test_fixed_fee():
 def test_internet_fee_boundary():
     service = FeeService()
 
-    result_200 = service.calculate_fee("internet", Decimal("200"))
-    result_201 = service.calculate_fee("internet", Decimal("201"))
+    result_200 = service.calculate_fee("internet", Decimal(200))
+    result_201 = service.calculate_fee("internet", Decimal(201))
 
     assert result_200["fee_amount"] == Decimal("2.00")
     assert result_201["fee_amount"] == Decimal("4.00")
@@ -134,7 +134,7 @@ def test_internet_fee_boundary():
 def test_mobile_minimum_fee():
     service = FeeService()
 
-    result = service.calculate_fee("mobile", Decimal("20"))
+    result = service.calculate_fee("mobile", Decimal(20))
 
     assert result["fee_amount"] == Decimal("1.00")
 
@@ -173,8 +173,8 @@ def test_cannot_add_service_to_disabled_biller():
         service.create_service(biller["id"], {
             "name": "Electricity",
             "required_fields": ["meter_number"],
-            "min_amount": Decimal("5"),
-            "max_amount": Decimal("10000")
+            "min_amount": Decimal(5),
+            "max_amount": Decimal(10000)
         })
         assert False, "Service creation should be rejected"
     except ValueError:

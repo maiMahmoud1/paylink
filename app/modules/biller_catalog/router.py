@@ -1,9 +1,10 @@
 from fastapi import APIRouter, HTTPException
+
 from app.modules.biller_catalog.models import (
     BillerCreate,
-    ServiceCreate,
     BillerStatusUpdate,
-    ServiceStatusUpdate
+    ServiceCreate,
+    ServiceStatusUpdate,
 )
 from app.modules.biller_catalog.service import catalog_service
 

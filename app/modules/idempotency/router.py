@@ -1,9 +1,6 @@
 from fastapi import APIRouter, HTTPException
 
-from app.modules.idempotency.models import (
-    IdempotencyRequest,
-    IdempotencyResponse
-)
+from app.modules.idempotency.models import IdempotencyRequest, IdempotencyResponse
 from app.modules.idempotency.service import idempotency_service
 
 router = APIRouter(prefix="/idempotency", tags=["Idempotency"])

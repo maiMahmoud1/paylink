@@ -1,6 +1,7 @@
 
 from abc import ABC, abstractmethod
 from decimal import Decimal
+from typing import ClassVar
 
 
 class FraudRule(ABC):
@@ -11,16 +12,16 @@ class FraudRule(ABC):
 
 class AmountLimitRule(FraudRule):
     def check(self, user_id, amount, verification_level, daily_total):
-        if amount < Decimal("5") or amount > Decimal("10000"):
+        if amount < Decimal(5) or amount > Decimal(10000):
             return False, "Amount must be between 5 and 10000 EGP"
 
         return True, "Amount is valid"
 
 
 class DailyLimitRule(FraudRule):
-    DAILY_LIMITS = {
-        "basic": Decimal("5000"),
-        "verified": Decimal("30000")
+    DAILY_LIMITS: ClassVar[dict[str, Decimal]] = {
+        "basic": Decimal(5000),
+        "verified": Decimal(30000)
     }
 
     def check(self, user_id, amount, verification_level, daily_total):

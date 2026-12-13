@@ -1,12 +1,9 @@
 
-from decimal import Decimal
 from collections import defaultdict, deque
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
-from app.modules.fraud.rules import (
-    AmountLimitRule,
-    DailyLimitRule
-)
+from app.modules.fraud.rules import AmountLimitRule, DailyLimitRule
 
 
 class FraudService:
@@ -24,9 +21,9 @@ class FraudService:
         user_id,
         amount,
         verification_level,
-        daily_total=Decimal("0")
+        daily_total=Decimal(0)
     ):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         blocked_time = self.blocked_until.get(user_id)
 

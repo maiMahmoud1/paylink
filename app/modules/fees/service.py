@@ -1,8 +1,9 @@
 from decimal import Decimal
+
 from app.modules.fees.strategies import (
     FixedFeeStrategy,
+    InternetFeeStrategy,
     MobileFeeStrategy,
-    InternetFeeStrategy
 )
 
 

@@ -1,8 +1,6 @@
 from fastapi import APIRouter
-from app.modules.fraud.models import (
-    FraudCheckRequest,
-    FraudCheckResponse
-)
+
+from app.modules.fraud.models import FraudCheckRequest, FraudCheckResponse
 from app.modules.fraud.service import fraud_service
 
 router = APIRouter(prefix="/fraud", tags=["Fraud Detection"])
