@@ -5,12 +5,14 @@ from typing import ClassVar
 
 
 class FraudRule(ABC):
+
     @abstractmethod
     def check(self, user_id, amount, verification_level, daily_total):
         pass
 
 
 class AmountLimitRule(FraudRule):
+
     def check(self, user_id, amount, verification_level, daily_total):
         if amount < Decimal(5) or amount > Decimal(10000):
             return False, "Amount must be between 5 and 10000 EGP"
@@ -19,6 +21,7 @@ class AmountLimitRule(FraudRule):
 
 
 class DailyLimitRule(FraudRule):
+
     DAILY_LIMITS: ClassVar[dict[str, Decimal]] = {
         "basic": Decimal(5000),
         "verified": Decimal(30000)

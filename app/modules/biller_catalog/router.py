@@ -35,9 +35,11 @@ def update_biller_status(biller_id: int, data: BillerStatusUpdate):
 
 
 @router.get("/{biller_id}/services")
-def get_services(biller_id: int):
+def get_services(biller_id: int, active_only: bool = True):
     try:
-        return catalog_service.get_services(biller_id)
+        return catalog_service.get_services(
+            biller_id, active_only
+        )
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
