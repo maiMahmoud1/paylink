@@ -1,3 +1,4 @@
+import importlib.util
 import sys
 import types
 from decimal import Decimal
@@ -23,12 +24,11 @@ from app.modules.payment.invoker import PaymentCommandInvoker
 
 def _ensure_member2_stubs():
     """Uses Member 2's real services if present; otherwise loads matching local stubs for branch isolation."""
-    try:
-        import app.modules.fees.service
-        import app.modules.fraud.service
+    if (
+        importlib.util.find_spec("app.modules.fees.service") is not None
+        and importlib.util.find_spec("app.modules.fraud.service") is not None
+    ):
         return
-    except ModuleNotFoundError:
-        pass
 
     sys.modules.setdefault("app", types.ModuleType("app"))
     sys.modules.setdefault("app.modules", types.ModuleType("app.modules"))
