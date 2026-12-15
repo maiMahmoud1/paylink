@@ -1,11 +1,10 @@
 from dataclasses import dataclass
-from typing import Optional
 
 
 @dataclass
 class FakeBillerResponse:
     status: str
-    reason: Optional[str] = None
+    reason: str | None = None
 
 
 class FakeWallet:
@@ -38,7 +37,7 @@ class FakeWallet:
 
 
 class FakeBiller:
-    def __init__(self, status: str = "COMPLETED", reason: Optional[str] = None):
+    def __init__(self, status: str = "COMPLETED", reason: str | None = None):
         self.status = status
         self.reason = reason
         self.calls: list[dict] = []
@@ -112,7 +111,7 @@ class NotificationConsumer:
                 }
                 self.records.append(record)
                 return record
-            except Exception as exc:
+            except (ConnectionError, TimeoutError, OSError, RuntimeError) as exc:
                 last_error = str(exc)
 
         record = {
