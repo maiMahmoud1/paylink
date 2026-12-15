@@ -1,6 +1,5 @@
 from decimal import Decimal
 
-
 BILLER_TO_SERVICE_TYPE = {
     "AQUACO": "water",
     "WATER": "water",
