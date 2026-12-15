@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Optional
 
 
 @dataclass
@@ -12,10 +11,10 @@ class PaymentContext:
     amount: Decimal
     fee_amount: Decimal = Decimal("0.00")
     commission_amount: Decimal = Decimal("0.00")
-    hold_id: Optional[str] = None
+    hold_id: str | None = None
     hold_released: bool = False
     status: str = "Initiated"
-    failure_reason: Optional[str] = None
+    failure_reason: str | None = None
 
 
 class PaymentCommand(ABC):
