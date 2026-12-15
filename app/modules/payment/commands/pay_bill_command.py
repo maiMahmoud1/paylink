@@ -1,6 +1,6 @@
+import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
-import uuid
 
 from .base import PaymentCommand, PaymentContext
 
