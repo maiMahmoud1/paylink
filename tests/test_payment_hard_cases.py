@@ -212,11 +212,11 @@ def test_compensate_is_idempotent_and_never_releases_hold_twice(member2_services
     )
 
     cmd.execute()
-    # Call compensate a second time explicitly to verify idempotency
     cmd.compensate()
 
-    assert result_hold_id := ctx.hold_id
-    assert wallet.released_holds == [result_hold_id]
+    expected_hold_id = ctx.hold_id
+    assert expected_hold_id is not None
+    assert wallet.released_holds == [expected_hold_id]
     assert len(bus.published_events) == 1
 
 
