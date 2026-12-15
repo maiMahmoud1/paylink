@@ -11,7 +11,7 @@ class PaymentCommandInvoker:
             if self.audit_repo is not None:
                 self.audit_repo.log(result.payment_ref, f"COMMAND_FINISHED:{result.status}")
             return result
-        except Exception as exc:
+        except (ValueError, RuntimeError, TimeoutError, ConnectionError) as exc:
             command.ctx.failure_reason = str(exc)
             compensated = command.compensate()
             if self.audit_repo is not None:
