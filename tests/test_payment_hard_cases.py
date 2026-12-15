@@ -22,12 +22,16 @@ from app.modules.payment.commands.pay_bill_command import PayBillCommand
 from app.modules.payment.invoker import PaymentCommandInvoker
 
 
+def _module_exists(module_name: str) -> bool:
+    try:
+        return importlib.util.find_spec(module_name) is not None
+    except (ModuleNotFoundError, ValueError):
+        return False
+
+
 def _ensure_member2_stubs():
     """Uses Member 2's real services if present; otherwise loads matching local stubs for branch isolation."""
-    if (
-        importlib.util.find_spec("app.modules.fees.service") is not None
-        and importlib.util.find_spec("app.modules.fraud.service") is not None
-    ):
+    if _module_exists("app.modules.fees.service") and _module_exists("app.modules.fraud.service"):
         return
 
     sys.modules.setdefault("app", types.ModuleType("app"))
@@ -44,7 +48,11 @@ def _ensure_member2_stubs():
             return {"bill_amount": amount, "fee_amount": fee, "total_amount": amount + fee}
 
         def calculate_commission(self, fee_amount: Decimal, payment_status: str, commission_rate=Decimal("0.40")):
-            commission = Decimal("0.00") if payment_status.lower() != "completed" else (fee_amount * commission_rate)
+            commission = (
+                Decimal("0.00")
+                if payment_status.lower() != "completed"
+                else (fee_amount * commission_rate)
+            )
             return {
                 "fee_amount": fee_amount,
                 "commission_rate": commission_rate,
