@@ -1,15 +1,9 @@
 from fastapi import FastAPI
+from app.api.routes import router
 
-app = FastAPI(
-    title="PayLink",
-    description="Bill Payment and Digital Wallet System",
-    version="1.0.0"
-)
-
+app = FastAPI(title="PayLink - Accounts, Wallet & Reconciliation", version="1.0.0")
+app.include_router(router, prefix="/api/v1")
 
 @app.get("/health")
-def health_check():
-    return {
-        "status": "healthy",
-        "message": "PayLink API is running"
-    }
+def health():
+    return {"status": "ok"}
