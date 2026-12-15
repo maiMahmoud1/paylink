@@ -1,6 +1,7 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 import uuid
+
 from .base import PaymentCommand, PaymentContext
 
 
@@ -77,7 +78,7 @@ class PayBillCommand(PaymentCommand):
             {
                 "eventId": str(uuid.uuid4()),
                 "eventType": event_type,
-                "occurredAt": datetime.now(timezone.utc).isoformat(),
+                "occurredAt": datetime.now(UTC).isoformat(),
                 "paymentRef": self.ctx.payment_ref,
                 "userId": self.ctx.user_id,
                 "billerCode": self.ctx.biller_code,
