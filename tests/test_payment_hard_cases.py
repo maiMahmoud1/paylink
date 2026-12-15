@@ -1,6 +1,8 @@
-from decimal import Decimal
 import sys
 import types
+from decimal import Decimal
+from typing import ClassVar
+
 import pytest
 
 from app.modules.payment.adapters.fakes import (
@@ -10,7 +12,10 @@ from app.modules.payment.adapters.fakes import (
     FakeWallet,
     NotificationConsumer,
 )
-from app.modules.payment.adapters.member2_adapters import FeeServiceAdapter, FraudServiceAdapter
+from app.modules.payment.adapters.member2_adapters import (
+    FeeServiceAdapter,
+    FraudServiceAdapter,
+)
 from app.modules.payment.commands.base import PaymentContext
 from app.modules.payment.commands.pay_bill_command import PayBillCommand
 from app.modules.payment.invoker import PaymentCommandInvoker
@@ -19,8 +24,8 @@ from app.modules.payment.invoker import PaymentCommandInvoker
 def _ensure_member2_stubs():
     """Uses Member 2's real services if present; otherwise loads matching local stubs for branch isolation."""
     try:
-        import app.modules.fees.service  # noqa: F401
-        import app.modules.fraud.service  # noqa: F401
+        import app.modules.fees.service
+        import app.modules.fraud.service
         return
     except ModuleNotFoundError:
         pass
@@ -54,7 +59,10 @@ def _ensure_member2_stubs():
     fraud_svc_mod = types.ModuleType("app.modules.fraud.service")
 
     class StubFraudService:
-        DAILY_LIMITS = {"basic": Decimal(5000), "verified": Decimal(30000)}
+        DAILY_LIMITS: ClassVar[dict[str, Decimal]] = {
+            "basic": Decimal(5000),
+            "verified": Decimal(30000),
+        }
 
         def check_payment(self, user_id, amount, verification_level, daily_total=Decimal(0)):
             amt = Decimal(amount)
