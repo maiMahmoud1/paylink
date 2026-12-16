@@ -111,6 +111,7 @@ def test_hard_case_3_aquaco_failure_releases_hold_and_publishes_failed_event(mem
         user_id=101,
         biller_code="AQUACO",
         amount=Decimal("150.00"),
+        bill_reference="BILL-AQUA-9001",
     )
     cmd = PayBillCommand(
         context=ctx,
@@ -126,6 +127,7 @@ def test_hard_case_3_aquaco_failure_releases_hold_and_publishes_failed_event(mem
 
     assert result.status == "Failed"
     assert result.failure_reason == "AQUACO_ERROR"
+    assert biller.calls[0]["bill_reference"] == "BILL-AQUA-9001"
     assert len(wallet.holds) == 1
     assert wallet.released_holds == [result.hold_id]
     assert wallet.captured_holds == []
@@ -151,6 +153,7 @@ def test_hard_case_5_sms_outage_does_not_fail_completed_payment_and_marks_undeli
         user_id=202,
         biller_code="ELECTROCO",
         amount=Decimal("250.00"),
+        bill_reference="BILL-ELEC-5005",
     )
     cmd = PayBillCommand(
         context=ctx,
@@ -165,6 +168,7 @@ def test_hard_case_5_sms_outage_does_not_fail_completed_payment_and_marks_undeli
     result = invoker.run(cmd)
 
     assert result.status == "Completed"
+    assert biller.calls[0]["bill_reference"] == "BILL-ELEC-5005"
     assert len(wallet.holds) == 1
     assert wallet.captured_holds == [result.hold_id]
     assert wallet.released_holds == []
@@ -186,6 +190,7 @@ def test_unknown_biller_response_keeps_hold_and_sets_unknown_status(member2_serv
         user_id=303,
         biller_code="TOPUPNET",
         amount=Decimal("100.00"),
+        bill_reference="BILL-TOPUP-6006",
     )
     cmd = PayBillCommand(
         context=ctx,
@@ -217,6 +222,7 @@ def test_compensate_is_idempotent_and_never_releases_hold_twice(member2_services
         user_id=404,
         biller_code="AQUACO",
         amount=Decimal("80.00"),
+        bill_reference="BILL-AQUA-7007",
     )
     cmd = PayBillCommand(
         context=ctx,
