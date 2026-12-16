@@ -42,12 +42,21 @@ class FakeBiller:
         self.reason = reason
         self.calls: list[dict] = []
 
-    def pay(self, biller_code: str, amount, payment_ref: str) -> FakeBillerResponse:
-        self.calls.append({
-            "biller_code": biller_code,
-            "amount": amount,
-            "payment_ref": payment_ref,
-        })
+    def pay(
+        self,
+        biller_code: str,
+        amount,
+        payment_ref: str,
+        bill_reference: str | None = None,
+    ) -> FakeBillerResponse:
+        self.calls.append(
+            {
+                "biller_code": biller_code,
+                "amount": amount,
+                "payment_ref": payment_ref,
+                "bill_reference": bill_reference,
+            }
+        )
         return FakeBillerResponse(status=self.status, reason=self.reason)
 
 
