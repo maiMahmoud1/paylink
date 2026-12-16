@@ -42,6 +42,7 @@ class PayBillCommand(PaymentCommand):
             biller_code=self.ctx.biller_code,
             amount=self.ctx.amount,
             payment_ref=self.ctx.payment_ref,
+            bill_reference=self.ctx.bill_reference,
         )
 
         if response.status == "COMPLETED":
@@ -80,6 +81,7 @@ class PayBillCommand(PaymentCommand):
                 "eventType": event_type,
                 "occurredAt": datetime.now(UTC).isoformat(),
                 "paymentRef": self.ctx.payment_ref,
+                "billReference": self.ctx.bill_reference,
                 "userId": self.ctx.user_id,
                 "billerCode": self.ctx.biller_code,
                 "amount": f"{self.ctx.amount:.2f}",
