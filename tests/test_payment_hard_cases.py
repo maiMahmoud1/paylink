@@ -24,7 +24,6 @@ from app.modules.payment.commands.pay_bill_command import PayBillCommand
 from app.modules.payment.invoker import PaymentCommandInvoker
 
 
-
 def _module_exists(module_name: str) -> bool:
     try:
         return importlib.util.find_spec(module_name) is not None
