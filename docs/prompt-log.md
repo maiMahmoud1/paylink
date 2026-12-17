@@ -25,3 +25,21 @@ Several entries required human correction rather than direct acceptance. In part
 4. The refund sequence was reviewed and corrected to address duplicate refunds, Unknown-status protection, support approval, and audit logging.
 5. The CI workflow initially failed when running `pytest` directly, so the test command was changed to `python -m pytest`.
 
+
+# Phase 2 – AI Prompt Log
+
+**Project:** PayLink
+
+| # | Date | Author | Stage | Tool and model | Prompt | Summary of answer | Verdict |
+|---|---|---|---|---|---|---|---|
+| 1 | 2026-12-13 | Member 2 – Abdullah Ibrahim | Backend Implementation | ChatGPT GPT-6 | Help implement the Biller Catalog, Fees and Commissions, Fraud Detection, and Idempotency modules using FastAPI and Pydantic. Apply Strategy Pattern for fee calculation and Chain of Responsibility-style validation for fraud checks. | AI-assisted implementation and review of the module structure, validation rules, API endpoints, fee strategies, fraud limits, and idempotency behavior. | **Reviewed and tested** — The implementation was corrected during review. Automated tests were added and executed. |
+| 2 | 2026-12-14 | Member 2 – Abdullah Ibrahim | Testing and Code Quality | ChatGPT GPT-6 | Review the backend modules, identify logic and validation issues, improve test coverage, and resolve Ruff linting errors. | Issues in fee strategy logic and daily fraud limit validation were identified and corrected. Additional tests covered promotions, commissions, manual account blocking, and API behavior. | **Accepted after verification** — 26 tests passed and Ruff reported no issues. |
+| 3 | 2026-12-14 | Member 2 – Abdullah Ibrahim | Design and Documentation | ChatGPT GPT-6 | Help document the Strategy and Chain of Responsibility patterns, define logical data ownership between modules, and compare local deployment with AWS and Azure options. | AI-assisted drafts were created for design-pattern documentation, the Data Ownership ADR, and the deployment comparison. | **Under team review** — Documentation was reviewed by the member; architectural decisions still require team agreement where applicable. |
+
+| 4 | 2026-12-14 | Member 2 | TDD - Biller Catalog | ChatGPT GPT-6 | Add duplicate service name validation within the same biller using Red-Green-Refactor. | Added tests for duplicate names within one biller and same names across different billers. Both passed. Full suite: 31 passed. Ruff: passed. | Verified |
+
+| 5 | 2026-12-14 | Member 2 | TDD - Biller Catalog | ChatGPT GPT-6 | Add case-insensitive Biller Code uniqueness validation using TDD. | Added a test proving that codes differing only by letter case are duplicates. The test failed before implementation and passed after normalization using strip() and casefold(). Full suite: 32 passed. Ruff: passed. | Verified |
+
+| 6 | 2026-12-14 | Member 2 | TDD - Fraud Detection | ChatGPT GPT-6 | Add an API endpoint to retrieve manual and temporary account block status using Red-Green-Refactor. | Added tests for blocked and unblocked accounts. The initial test failed because the service method was missing; implementation was added and both tests passed. Full suite: 34 passed. Ruff: passed. | Verified |
+
+| 7 | 2026-12-14 | Member 2 | Hard Case #1 - Idempotency | ChatGPT GPT-6 | Verify duplicate payment request handling through the Idempotency API. | Added API tests proving identical requests return the original result and reuse of the same key with different request data returns HTTP 409 Conflict. Both tests passed. | Verified |
