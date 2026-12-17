@@ -1,8 +1,14 @@
-﻿# Deployment Comparison: Local vs AWS vs Microsoft Azure
+# Deployment Comparison: Local vs AWS vs Microsoft Azure
+
+**Status:** Finalized  
+**Owner:** Member 2  
+**Last Updated:** 2026-12-17  
+
+---
 
 ## 1. Introduction
 
-PayLink is a FastAPI-based bill payment and digital wallet system implemented using a Modular Monolith architecture.
+PayLink is a FastAPI-based bill payment and digital wallet system implemented using a Modular Monolith architecture backed by MySQL and SQLAlchemy 2.0.
 
 This document compares three deployment options:
 
@@ -12,6 +18,8 @@ This document compares three deployment options:
 
 The comparison considers cost, scalability, reliability, security, maintenance, and suitability for the PayLink project.
 
+---
+
 ## 2. Deployment Options
 
 ### Option 1: Local Deployment
@@ -19,10 +27,10 @@ The comparison considers cost, scalability, reliability, security, maintenance, 
 The application runs on a local machine or a dedicated server using Docker and Docker Compose.
 
 **Suggested Components:**
-- Docker: Packages the FastAPI application.
-- Docker Compose: Runs the application and database together.
-- MySQL: Stores application data.
-- GitHub Actions: Runs automated tests and code quality checks.
+- **Docker:** Packages the FastAPI application.
+- **Docker Compose:** Runs the application and MySQL database together.
+- **MySQL:** Stores application data (Users, Wallets, Ledger, Billers, Fees, Fraud, Idempotency).
+- **GitHub Actions:** Runs automated tests (including transactional MySQL and concurrency tests) and code quality checks.
 
 **Advantages:**
 - No cloud hosting subscription is required.
@@ -37,18 +45,20 @@ The application runs on a local machine or a dedicated server using Docker and D
 - Hardware or network failures can make the application unavailable.
 - Not ideal for a production payment system without additional infrastructure.
 
+---
+
 ### Option 2: Amazon Web Services (AWS)
 
 AWS provides managed cloud infrastructure for deploying containerized applications.
 
 **Suggested Components:**
-- Amazon ECS with AWS Fargate: Runs the FastAPI Docker container without managing servers.
-- Amazon ECR: Stores Docker images.
-- Amazon RDS for MySQL: Provides a managed relational database.
-- Application Load Balancer: Distributes incoming application traffic.
-- Amazon CloudWatch: Collects logs and monitoring metrics.
-- AWS Secrets Manager: Stores sensitive configuration and credentials.
-- GitHub Actions: Builds and deploys the application.
+- **Amazon ECS with AWS Fargate:** Runs the FastAPI Docker container without managing servers.
+- **Amazon ECR:** Stores Docker images.
+- **Amazon RDS for MySQL:** Provides a managed relational database with ACID compliance and automated backups.
+- **Application Load Balancer:** Distributes incoming application traffic.
+- **Amazon CloudWatch:** Collects logs and monitoring metrics.
+- **AWS Secrets Manager:** Stores sensitive configuration and credentials.
+- **GitHub Actions:** Builds and deploys the application.
 
 **Advantages:**
 - Supports scalable container deployment.
@@ -63,17 +73,19 @@ AWS provides managed cloud infrastructure for deploying containerized applicatio
 - Costs may increase with compute, database, networking, and storage usage.
 - Requires careful configuration of permissions and network access.
 
+---
+
 ### Option 3: Microsoft Azure
 
 Azure provides managed container hosting and database services.
 
 **Suggested Components:**
-- Azure Container Apps: Runs the FastAPI Docker container.
-- Azure Container Registry (ACR): Stores Docker images.
-- Azure Database for MySQL Flexible Server: Provides a managed relational database.
-- Azure Monitor / Log Analytics: Collects application logs and monitoring data.
-- Azure Key Vault: Stores secrets and sensitive configuration.
-- GitHub Actions: Builds and deploys the application.
+- **Azure Container Apps:** Runs the FastAPI Docker container.
+- **Azure Container Registry (ACR):** Stores Docker images.
+- **Azure Database for MySQL Flexible Server:** Provides a managed relational database.
+- **Azure Monitor / Log Analytics:** Collects application logs and monitoring data.
+- **Azure Key Vault:** Stores secrets and sensitive configuration.
+- **GitHub Actions:** Builds and deploys the application.
 
 **Advantages:**
 - Managed container hosting reduces infrastructure administration.
@@ -87,6 +99,8 @@ Azure provides managed container hosting and database services.
 - Database and container resources still generate costs.
 - Advanced networking and security configuration may require additional effort.
 - Actual costs depend on region, resource configuration, and usage.
+
+---
 
 ## 3. Comparison Table
 
@@ -103,6 +117,8 @@ Azure provides managed container hosting and database services.
 | Docker Support | Yes | ECS and Fargate | Container Apps |
 | Production Suitability | Limited without extra infrastructure | High | High |
 
+---
+
 ## 4. Cost Considerations
 
 Exact monthly costs cannot be determined without selecting a cloud region, compute size, database configuration, storage capacity, and expected traffic.
@@ -113,6 +129,8 @@ Exact monthly costs cannot be determined without selecting a cloud region, compu
 
 Both cloud providers offer pay-as-you-go options, but actual costs must be estimated using their official pricing calculators before deployment.
 
+---
+
 ## 5. Security and Reliability Considerations
 
 For a payment system such as PayLink, deployment should include:
@@ -120,39 +138,33 @@ For a payment system such as PayLink, deployment should include:
 - HTTPS for all external communication.
 - Secure storage of database credentials and API secrets.
 - Restricted database network access.
-- Regular database backups.
+- Regular automated database backups.
 - Application health checks and monitoring.
 - Authentication and authorization for administrative operations.
-- Protection against duplicate payment requests.
+- Protection against duplicate payment requests (enforced via MySQL `UniqueConstraint` on `idempotency_records`).
+- Reliable event publishing (e.g., evolving from the in-process `EventBus` to a Transactional Outbox / message broker in production).
 - Logging of important payment and security events.
 
 Cloud hosting does not automatically guarantee application security. The project team remains responsible for secure application code and correct service configuration.
 
+---
+
 ## 6. Recommendation
 
-For the current development phase, Local Deployment using Docker Compose is recommended because it is simple, inexpensive, and suitable for development, testing, and demonstrations.
+For the current development phase, **Local Deployment using Docker Compose** is recommended because it is simple, inexpensive, and suitable for development, testing, and demonstrations.
 
-For a future production deployment, both AWS and Azure are suitable options.
-
-Azure Container Apps is a practical choice for a relatively simple managed container deployment, while AWS ECS with Fargate provides a flexible container platform with a broad ecosystem of cloud services.
+For a future production deployment, both AWS and Azure are suitable options:
+- **Azure Container Apps** is a practical choice for a relatively simple managed container deployment.
+- **AWS ECS with Fargate** provides a flexible container platform with a broad ecosystem of cloud services.
 
 The final cloud provider should be selected based on the team's experience, expected workload, required availability, deployment region, and estimated operating cost.
 
+---
+
 ## 7. Official References
 
-- AWS ECS Pricing:
-  https://aws.amazon.com/ecs/pricing/
-
-- AWS Fargate Pricing:
-  https://aws.amazon.com/fargate/pricing/
-
-- Amazon RDS Documentation:
-  https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/
-
-- Azure Container Apps Pricing:
-  https://azure.microsoft.com/en-us/pricing/details/container-apps/
-  https://azure.microsoft.com/en-us/pricing/details/container-apps/
-  https://azure.microsoft.com/en-us/pricing/details/container-apps/
-
-- Azure Database for MySQL:
-  https://learn.microsoft.com/en-us/azure/mysql/flexible-server/overview
+- AWS ECS Pricing: https://aws.amazon.com/ecs/pricing/
+- AWS Fargate Pricing: https://aws.amazon.com/fargate/pricing/
+- Amazon RDS Documentation: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/
+- Azure Container Apps Pricing: https://azure.microsoft.com/en-us/pricing/details/container-apps/
+- Azure Database for MySQL: https://learn.microsoft.com/en-us/azure/mysql/flexible-server/overview
