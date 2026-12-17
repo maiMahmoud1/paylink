@@ -6,15 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.core.events import DomainEvent, event_bus
 from app.modules.fraud.models import AccountBlock, FraudAttempt
-from app.modules.fraud.rules import AmountLimitRule, DailyLimitRule
+from app.modules.fraud.rules import build_fraud_chain
 
 
 class FraudService:
     def __init__(self):
-        self.rules = [
-            AmountLimitRule(),
-            DailyLimitRule(),
-        ]
+        self.rule_chain = build_fraud_chain()
 
     def _publish_event(self, event_type: str, user_id: int, reason: str):
         event_bus.publish(
@@ -183,19 +180,18 @@ class FraudService:
                 biller_code,
             )
 
-        for rule in self.rules:
-            allowed, message = rule.check(
-                user_id, amount, verification_level, daily_total
+        allowed, message = self.rule_chain.handle(
+            user_id, amount, verification_level, daily_total
+        )
+        if not allowed:
+            return self._reject_payment(
+                db,
+                user_id,
+                amount,
+                verification_level,
+                message,
+                biller_code,
             )
-            if not allowed:
-                return self._reject_payment(
-                    db,
-                    user_id,
-                    amount,
-                    verification_level,
-                    message,
-                    biller_code,
-                )
 
         reason = "Payment passed fraud checks"
         self._record_attempt(
