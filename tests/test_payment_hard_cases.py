@@ -3,6 +3,8 @@ import sys
 import types
 from decimal import Decimal
 from typing import ClassVar
+from app.modules.payment.adapters.biller_wrapper import BillerClientWrapper
+from app.modules.payment.callback_handler import PaymentCallbackHandler
 
 import pytest
 
@@ -260,3 +262,64 @@ def test_notification_consumer_ignores_duplicate_event_ids():
     assert first["status"] == "Sent"
     assert second["status"] == "DuplicateIgnored"
     assert len(sms_gateway.sent_messages) == 1
+def test_biller_wrapper_timeout_keeps_hold_as_unknown(member2_services):
+    fee_svc, fraud_svc = member2_services
+    wallet = FakeWallet()
+    bus = FakeEventBus()
+
+    class TimeoutBillerAdapter:
+        def send_payment(self, **kwargs):
+            raise TimeoutError("Provider timed out")
+
+        def query_status(self, **kwargs):
+            return {"status": "UNKNOWN", "reason": "STILL_PROCESSING"}
+
+    ctx = PaymentContext(
+        payment_ref="PAY-20261217-0010",
+        user_id=606,
+        biller_code="TOPUPNET",
+        amount=Decimal("50.00"),
+        mobile_number="01012345678",
+    )
+    cmd = PayBillCommand(
+        context=ctx,
+        fraud_client=FraudServiceAdapter(fraud_svc, verification_level="basic"),
+        fee_client=FeeServiceAdapter(fee_svc),
+        wallet_client=wallet,
+        biller_client=BillerClientWrapper(TimeoutBillerAdapter()),
+        event_bus=bus,
+    )
+
+    result = PaymentCommandInvoker().run(cmd)
+
+    assert result.status == "Unknown"
+    assert len(wallet.holds) == 1
+    assert wallet.captured_holds == []
+    assert wallet.released_holds == []
+    assert len(bus.published_events) == 0
+
+
+def test_topupnet_callback_handler_is_idempotent():
+    wallet = FakeWallet()
+    bus = FakeEventBus()
+    hold_id = wallet.hold_funds(user_id=707, amount=Decimal("52.50"), payment_ref="PAY-20261217-0011")
+
+    ctx = PaymentContext(
+        payment_ref="PAY-20261217-0011",
+        user_id=707,
+        biller_code="TOPUPNET",
+        amount=Decimal("50.00"),
+        mobile_number="01099887766",
+        hold_id=hold_id,
+        status="Pending",
+    )
+    handler = PaymentCallbackHandler(wallet_client=wallet, event_bus=bus)
+
+    handler.handle(ctx, status="COMPLETED")
+    handler.handle(ctx, status="COMPLETED")  # Duplicate callback
+
+    assert ctx.status == "Completed"
+    assert wallet.captured_holds == [hold_id]
+    assert wallet.released_holds == []
+    assert len(bus.published_events) == 1
+    assert bus.published_events[0]["eventType"] == "PaymentCompleted"
