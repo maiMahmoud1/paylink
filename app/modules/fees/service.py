@@ -1,9 +1,12 @@
-
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.events import DomainEvent, event_bus
 from app.modules.biller_catalog.repository import biller_repository
+from app.modules.fees.models import FeeRule, Promotion
 from app.modules.fees.strategies import (
     FixedFeeStrategy,
     InternetFeeStrategy,
@@ -12,141 +15,162 @@ from app.modules.fees.strategies import (
 
 
 class FeeService:
-
     def __init__(self):
         self.strategies = {
             "electricity": FixedFeeStrategy(),
             "water": FixedFeeStrategy(),
             "mobile": MobileFeeStrategy(),
-            "internet": InternetFeeStrategy()
+            "internet": InternetFeeStrategy(),
         }
-        self.promotions = []
-        self.next_promotion_id = 1
-        self.processed_payments = {}
+        self.processed_payments: dict[str, dict] = {}
 
-    def create_promotion(self, biller_id, starts_at, ends_at):
-        biller = biller_repository.get_biller(biller_id)
+    def create_promotion(
+        self,
+        db: Session,
+        biller_id: int,
+        starts_at: datetime,
+        ends_at: datetime,
+    ) -> Promotion:
+        biller = biller_repository.get_biller(db, biller_id)
 
         if biller is None:
             raise ValueError("Biller not found")
 
-        if not biller["is_active"]:
+        if not biller.is_active:
             raise ValueError("Cannot create promotion for inactive biller")
 
         if ends_at <= starts_at:
             raise ValueError("Promotion end date must be after start date")
 
-        promotion = {
-            "id": self.next_promotion_id,
-            "biller_id": biller_id,
-            "starts_at": starts_at,
-            "ends_at": ends_at,
-            "is_active": True
-        }
+        starts_utc = starts_at.astimezone(timezone.utc).replace(tzinfo=None)
+        ends_utc = ends_at.astimezone(timezone.utc).replace(tzinfo=None)
 
-        self.promotions.append(promotion)
-        self.next_promotion_id += 1
+        promotion = Promotion(
+            biller_id=biller_id,
+            starts_at=starts_utc,
+            ends_at=ends_utc,
+            is_active=True,
+        )
+        db.add(promotion)
+        db.commit()
+        db.refresh(promotion)
 
         event_bus.publish(
             DomainEvent(
                 event_type="PromotionCreated",
                 producer="fees",
+                correlation_id=str(biller_id),
                 payload={
-                    "promotion_id": promotion["id"],
-                    "biller_id": promotion["biller_id"],
-                    "starts_at": promotion["starts_at"].isoformat(),
-                    "ends_at": promotion["ends_at"].isoformat()
-                }
+                    "promotion_id": promotion.id,
+                    "biller_id": promotion.biller_id,
+                    "starts_at": promotion.starts_at.isoformat(),
+                    "ends_at": promotion.ends_at.isoformat(),
+                },
             )
         )
 
         return promotion
 
-    def has_active_promotion(self, biller_id):
+    def has_active_promotion(self, db: Session, biller_id: int | None) -> bool:
         if biller_id is None:
             return False
 
-        now = datetime.now(UTC)
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
 
-        return any(
-            promotion["biller_id"] == biller_id
-            and promotion["is_active"]
-            and promotion["starts_at"] <= now <= promotion["ends_at"]
-            for promotion in self.promotions
+        stmt = select(Promotion).where(
+            Promotion.biller_id == biller_id,
+            Promotion.is_active.is_(True),
+            Promotion.starts_at <= now,
+            Promotion.ends_at >= now,
+        )
+        return db.scalar(stmt) is not None
+
+    def get_fee_rule(self, db: Session, service_type: str) -> FeeRule | None:
+        return db.scalar(
+            select(FeeRule).where(
+                FeeRule.service_type == service_type.strip().lower(),
+                FeeRule.is_active.is_(True),
+            )
         )
 
     def calculate_fee(
         self,
+        db: Session,
         service_type: str,
         amount: Decimal,
-        biller_id: int | None = None
-    ):
-        strategy = self.strategies.get(service_type.lower())
+        biller_id: int | None = None,
+    ) -> dict:
+        normalized_type = service_type.strip().lower()
+        rule = self.get_fee_rule(db, normalized_type)
+        strategy = self.strategies.get(normalized_type)
 
-        if strategy is None:
+        if rule is None and strategy is None:
             raise ValueError("Unsupported service type")
 
-        if self.has_active_promotion(biller_id):
+        if self.has_active_promotion(db, biller_id):
             fee = Decimal("0.00")
+        elif rule is not None:
+            fee = (rule.fixed_fee + (amount * rule.percentage_rate)).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
         else:
             fee = strategy.calculate(amount)
 
         return {
             "bill_amount": amount,
             "fee_amount": fee,
-            "total_amount": amount + fee
+            "total_amount": amount + fee,
         }
 
     def calculate_commission(
         self,
+        db: Session,
         fee_amount: Decimal,
         payment_status: str,
-        commission_rate: Decimal = Decimal("0.40")
-    ):
-        if payment_status.lower() != "completed":
+        commission_rate: Decimal = Decimal("0.40"),
+    ) -> dict:
+        if payment_status.strip().lower() != "completed":
             commission = Decimal("0.00")
         else:
-            commission = (
-                fee_amount * commission_rate
-            ).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            commission = (fee_amount * commission_rate).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
 
         return {
             "fee_amount": fee_amount,
             "commission_rate": commission_rate,
-            "commission_amount": commission
+            "commission_amount": commission,
         }
 
-    def handle_payment_event(self, event):
+    def handle_payment_event(self, event: DomainEvent) -> dict:
         if event.event_type not in ("PaymentCompleted", "PaymentFailed"):
             raise ValueError("Unsupported payment event")
 
         payload = event.payload
-
-        required_fields = {"payment_id", "user_id", "agent_id"}
+        required_fields = {"payment_ref", "user_id", "agent_id"}
 
         if not required_fields.issubset(payload):
             raise ValueError("Missing required payment event fields")
 
-        payment_id = payload["payment_id"]
+        payment_ref = payload["payment_ref"]
 
-        if payment_id in self.processed_payments:
-            return self.processed_payments[payment_id]
+        if payment_ref in self.processed_payments:
+            return self.processed_payments[payment_ref]
 
         if event.event_type == "PaymentFailed":
             result = {
-                "payment_id": payment_id,
+                "payment_ref": payment_ref,
                 "user_id": payload["user_id"],
                 "agent_id": payload["agent_id"],
-                "payment_status": "failed",
-                "commission_amount": Decimal("0.00")
+                "status": "Failed",
+                "commission_amount": Decimal("0.00"),
             }
-
         else:
-            if "fee_amount" not in payload or "commission_rate" not in payload:
-                raise ValueError("Missing commission fields")
+            if "fee_amount" not in payload:
+                raise ValueError("Missing fee_amount field")
 
             fee_amount = Decimal(str(payload["fee_amount"]))
-            commission_rate = Decimal(str(payload["commission_rate"]))
+            commission_rate = Decimal(str(payload.get("commission_rate", "0.40")))
 
             if not fee_amount.is_finite() or fee_amount < 0:
                 raise ValueError("Invalid fee amount")
@@ -158,28 +182,24 @@ class FeeService:
             ):
                 raise ValueError("Invalid commission rate")
 
-            commission = self.calculate_commission(
-                fee_amount,
-                "completed",
-                commission_rate
-            )
-
-            commission_amount = commission["commission_amount"]
-
             if payload["agent_id"] is None:
                 commission_amount = Decimal("0.00")
+            else:
+                commission_amount = (fee_amount * commission_rate).quantize(
+                    Decimal("0.01"), rounding=ROUND_HALF_UP
+                )
 
             result = {
-                "payment_id": payment_id,
+                "payment_ref": payment_ref,
                 "user_id": payload["user_id"],
                 "agent_id": payload["agent_id"],
-                "payment_status": "completed",
+                "status": "Completed",
                 "fee_amount": fee_amount,
                 "commission_rate": commission_rate,
-                "commission_amount": commission_amount
+                "commission_amount": commission_amount,
             }
 
-        self.processed_payments[payment_id] = result
+        self.processed_payments[payment_ref] = result
         return result
 
 
