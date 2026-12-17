@@ -1,87 +1,136 @@
 from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
+
 from app.database import get_db
-from app.schemas import AccountCreate, AccountOut, WalletOut, MoneyRequest, ReconciliationOut
-from app.models import Wallet, LedgerEntry, ReconciliationMismatch
-from app.services.wallet import create_account, top_up, place_hold, capture_hold, release_hold
+from app.schemas import UserCreate, UserOut, WalletOut, MoneyRequest, ReconciliationOut
+from app.models import Wallet, LedgerEntry, ReconciliationItem
+from app.services.wallet import (
+    create_user,
+    top_up,
+    hold_funds,
+    capture_hold,
+    release_hold,
+    get_wallet_balances,
+)
 from app.services.reconciliation import reconcile_csv
 
-router = APIRouter(tags=["Accounts, Wallet & Reconciliation"])
+router = APIRouter(tags=["Users, Wallet & Reconciliation"])
 
-@router.post("/accounts", response_model=AccountOut, status_code=201)
-def register_account(payload: AccountCreate, db: Session = Depends(get_db)):
+
+@router.post("/users", response_model=UserOut, status_code=201)
+def register_user(payload: UserCreate, db: Session = Depends(get_db)):
     try:
-        return create_account(db, **payload.model_dump())
+        return create_user(db, **payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
 
-@router.get("/wallets/{account_id}", response_model=WalletOut)
-def get_wallet(account_id: int, db: Session = Depends(get_db)):
-    wallet = db.query(Wallet).filter(Wallet.account_id == account_id).first()
+
+@router.get("/wallets/{user_id}", response_model=WalletOut)
+def get_wallet(user_id: int, db: Session = Depends(get_db)):
+    wallet = db.query(Wallet).filter(Wallet.user_id == user_id).first()
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
-    return wallet
+    available, held = get_wallet_balances(db, wallet.id)
+    return {
+        "id": wallet.id,
+        "user_id": wallet.user_id,
+        "currency": wallet.currency,
+        "available_balance": available,
+        "held_balance": held,
+    }
 
-@router.post("/wallets/{account_id}/top-ups", response_model=WalletOut)
-def wallet_top_up(account_id: int, payload: MoneyRequest, db: Session = Depends(get_db)):
+
+@router.post("/wallets/{user_id}/top-ups", response_model=WalletOut)
+def wallet_top_up(user_id: int, payload: MoneyRequest, db: Session = Depends(get_db)):
     try:
-        return top_up(db, account_id, payload.amount, payload.reference)
+        wallet = top_up(db, user_id, payload.amount, payload.reference)
+        available, held = get_wallet_balances(db, wallet.id)
+        return {
+            "id": wallet.id,
+            "user_id": wallet.user_id,
+            "currency": wallet.currency,
+            "available_balance": available,
+            "held_balance": held,
+        }
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-@router.post("/wallets/{account_id}/holds", response_model=WalletOut)
-def wallet_hold(account_id: int, payload: MoneyRequest, db: Session = Depends(get_db)):
+
+@router.post("/wallets/{user_id}/holds")
+def wallet_hold(user_id: int, payload: MoneyRequest, db: Session = Depends(get_db)):
     try:
-        return place_hold(db, account_id, payload.amount, payload.reference)
+        hold_id = hold_funds(db, user_id, payload.amount, payload.reference)
+        return {"hold_id": hold_id, "user_id": user_id, "payment_ref": payload.reference}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-@router.post("/payments/{payment_reference}/capture", response_model=WalletOut)
-def capture_payment_hold(payment_reference: str, db: Session = Depends(get_db)):
+
+@router.post("/holds/{hold_id}/capture")
+def capture_payment_hold(hold_id: int, db: Session = Depends(get_db)):
     try:
-        return capture_hold(db, payment_reference)
+        capture_hold(db, hold_id)
+        return {"hold_id": hold_id, "status": "captured"}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-@router.post("/payments/{payment_reference}/release", response_model=WalletOut)
-def release_payment_hold(payment_reference: str, db: Session = Depends(get_db)):
+
+@router.post("/holds/{hold_id}/release")
+def release_payment_hold(hold_id: int, db: Session = Depends(get_db)):
     try:
-        return release_hold(db, payment_reference)
+        release_hold(db, hold_id)
+        return {"hold_id": hold_id, "status": "released"}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-@router.post("/payments/{payment_reference}/refund", response_model=WalletOut)
-def refund_payment_hold(payment_reference: str, db: Session = Depends(get_db)):
+
+@router.post("/holds/{hold_id}/refund")
+def refund_payment_hold(hold_id: int, db: Session = Depends(get_db)):
     try:
-        return release_hold(db, payment_reference, refund=True)
+        release_hold(db, hold_id, refund=True)
+        return {"hold_id": hold_id, "status": "refunded"}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
-@router.get("/wallets/{account_id}/ledger")
-def wallet_ledger(account_id: int, db: Session = Depends(get_db)):
-    wallet = db.query(Wallet).filter(Wallet.account_id == account_id).first()
+
+@router.get("/wallets/{user_id}/ledger")
+def wallet_ledger(user_id: int, db: Session = Depends(get_db)):
+    wallet = db.query(Wallet).filter(Wallet.user_id == user_id).first()
     if not wallet:
         raise HTTPException(status_code=404, detail="Wallet not found")
-    entries = db.query(LedgerEntry).filter(LedgerEntry.wallet_id == wallet.id).order_by(LedgerEntry.id).all()
-    return entries
+    return (
+        db.query(LedgerEntry)
+        .filter(LedgerEntry.wallet_id == wallet.id)
+        .order_by(LedgerEntry.id)
+        .all()
+    )
+
 
 @router.post("/reconciliation/run", response_model=ReconciliationOut)
-async def run_reconciliation(file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def run_reconciliation(
+    biller_id: int,
+    batch_ref: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
     if not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Only CSV settlement files are supported")
     temp_path = Path("settlement_upload.csv")
     try:
         content = await file.read()
         temp_path.write_bytes(content)
-        result = reconcile_csv(db, str(temp_path))
-        return result
+        return reconcile_csv(db, str(temp_path), biller_id=biller_id, batch_ref=batch_ref)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     finally:
         if temp_path.exists():
             temp_path.unlink()
 
-@router.get("/reconciliation/mismatches")
-def list_mismatches(db: Session = Depends(get_db)):
-    return db.query(ReconciliationMismatch).order_by(ReconciliationMismatch.created_at.desc()).all()
+
+@router.get("/reconciliation/items")
+def list_reconciliation_items(db: Session = Depends(get_db)):
+    return (
+        db.query(ReconciliationItem)
+        .order_by(ReconciliationItem.created_at.desc())
+        .all()
+    )
