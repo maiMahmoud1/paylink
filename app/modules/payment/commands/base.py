@@ -10,6 +10,7 @@ class PaymentContext:
     biller_code: str
     amount: Decimal
     bill_reference: str | None = None
+    mobile_number: str | None = None
     fee_amount: Decimal = Decimal("0.00")
     commission_amount: Decimal = Decimal("0.00")
     hold_id: str | None = None
