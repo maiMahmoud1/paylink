@@ -11,7 +11,7 @@ class PayBillCommand(PaymentCommand):
         self.fraud_client = fraud_client      # Member 2 adapter
         self.fee_client = fee_client          # Member 2 adapter
         self.wallet_client = wallet_client    # Member 1 fake/client
-        self.biller_client = biller_client  # Member 3 fake/client
+        self.biller_client = biller_client  # Member 3 wrapper/fake
         self.event_bus = event_bus          # ADR-002 Event Bus
 
     def execute(self) -> PaymentContext:
@@ -36,19 +36,24 @@ class PayBillCommand(PaymentCommand):
         )
         self.ctx.status = "FundsHeld"
 
-        # 4. Dispatch payment to biller adapter (Member 3)
+        # 4. Dispatch payment to biller adapter/wrapper (Member 3)
         self.ctx.status = "SentToBiller"
         response = self.biller_client.pay(
             biller_code=self.ctx.biller_code,
             amount=self.ctx.amount,
             payment_ref=self.ctx.payment_ref,
             bill_reference=self.ctx.bill_reference,
+            mobile_number=self.ctx.mobile_number,
         )
 
         if response.status == "COMPLETED":
             self.wallet_client.capture_hold(self.ctx.hold_id)
             self.ctx.status = "Completed"
             self._publish_event("PaymentCompleted")
+            return self.ctx
+
+        if response.status == "PENDING":
+            self.ctx.status = "Pending"
             return self.ctx
 
         if response.status == "UNKNOWN":
@@ -82,6 +87,7 @@ class PayBillCommand(PaymentCommand):
                 "occurredAt": datetime.now(UTC).isoformat(),
                 "paymentRef": self.ctx.payment_ref,
                 "billReference": self.ctx.bill_reference,
+                "mobileNumber": self.ctx.mobile_number,
                 "userId": self.ctx.user_id,
                 "billerCode": self.ctx.biller_code,
                 "amount": f"{self.ctx.amount:.2f}",
