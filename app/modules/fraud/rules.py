@@ -1,3 +1,4 @@
+from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from decimal import Decimal
@@ -5,6 +6,32 @@ from typing import ClassVar
 
 
 class FraudRule(ABC):
+    def __init__(self) -> None:
+        self._next_rule: FraudRule | None = None
+
+    def set_next(self, rule: FraudRule) -> FraudRule:
+        self._next_rule = rule
+        return rule
+
+    def handle(
+        self,
+        user_id: int,
+        amount: Decimal,
+        verification_level: str,
+        daily_total: Decimal,
+    ) -> tuple[bool, str]:
+        allowed, message = self.check(
+            user_id, amount, verification_level, daily_total
+        )
+        if not allowed:
+            return False, message
+
+        if self._next_rule is not None:
+            return self._next_rule.handle(
+                user_id, amount, verification_level, daily_total
+            )
+
+        return True, "All fraud checks passed"
 
     @abstractmethod
     def check(
@@ -59,3 +86,10 @@ class DailyLimitRule(FraudRule):
             return False, "Daily limit exceeded"
 
         return True, "Daily limit is valid"
+
+
+def build_fraud_chain() -> FraudRule:
+    amount_rule = AmountLimitRule()
+    daily_rule = DailyLimitRule()
+    amount_rule.set_next(daily_rule)
+    return amount_rule
