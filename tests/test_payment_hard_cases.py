@@ -3,11 +3,10 @@ import sys
 import types
 from decimal import Decimal
 from typing import ClassVar
-from app.modules.payment.adapters.biller_wrapper import BillerClientWrapper
-from app.modules.payment.callback_handler import PaymentCallbackHandler
 
 import pytest
 
+from app.modules.payment.adapters.biller_wrapper import BillerClientWrapper
 from app.modules.payment.adapters.fakes import (
     FakeBiller,
     FakeEventBus,
@@ -19,10 +18,10 @@ from app.modules.payment.adapters.member2_adapters import (
     FeeServiceAdapter,
     FraudServiceAdapter,
 )
+from app.modules.payment.callback_handler import PaymentCallbackHandler
 from app.modules.payment.commands.base import PaymentContext
 from app.modules.payment.commands.pay_bill_command import PayBillCommand
 from app.modules.payment.invoker import PaymentCommandInvoker
-
 
 def _module_exists(module_name: str) -> bool:
     try:
