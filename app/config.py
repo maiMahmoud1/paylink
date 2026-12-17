@@ -2,7 +2,7 @@ import os
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "sqlite:///./paylink_dev.db"
+    "mysql+pymysql://root:root@localhost:3306/paylink"
 )
 BASIC_DAILY_LIMIT = "5000.00"
 VERIFIED_DAILY_LIMIT = "30000.00"
