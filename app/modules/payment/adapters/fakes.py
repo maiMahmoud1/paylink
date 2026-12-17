@@ -48,6 +48,7 @@ class FakeBiller:
         amount,
         payment_ref: str,
         bill_reference: str | None = None,
+        mobile_number: str | None = None,
     ) -> FakeBillerResponse:
         self.calls.append(
             {
@@ -55,6 +56,7 @@ class FakeBiller:
                 "amount": amount,
                 "payment_ref": payment_ref,
                 "bill_reference": bill_reference,
+                "mobile_number": mobile_number,
             }
         )
         return FakeBillerResponse(status=self.status, reason=self.reason)
