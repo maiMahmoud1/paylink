@@ -1,6 +1,12 @@
 -- PayLink Database Schema (Phase 1) - MySQL 8.0
 -- 11 Core Tables | Ledger-Driven Balances | DECIMAL(14,2) Precision
 
+CREATE DATABASE IF NOT EXISTS paylink_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE paylink_db;
+
 -- 1. users
 CREATE TABLE users (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
