@@ -1,7 +1,7 @@
 -- PayLink Database Schema (Phase 1) - MySQL 8.0
 -- 11 Core Tables | Ledger-Driven Balances | DECIMAL(14,2) Precision
 
-CREATE DATABASE IF NOT EXISTS paylink_db
+CREATE DATABASE IF NOT EXISTS paylink
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
