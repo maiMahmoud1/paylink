@@ -1,9 +1,10 @@
 import csv
 from decimal import Decimal, InvalidOperation
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Payment, ReconciliationItem, AuditLog
+from app.models import AuditLog, Payment, ReconciliationItem
 
 
 def reconcile_csv(
@@ -32,7 +33,7 @@ def reconcile_csv(
             try:
                 biller_amount = Decimal(str(row["amount"])).quantize(Decimal("0.01"))
             except (InvalidOperation, TypeError):
-                raise ValueError(f"Invalid settlement amount for {payment_ref}")
+                raise ValueError(f"Invalid settlement amount for {payment_ref}") from None
 
             payment = db.scalar(
                 select(Payment).where(Payment.payment_ref == payment_ref)

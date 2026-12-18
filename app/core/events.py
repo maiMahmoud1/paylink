@@ -1,6 +1,6 @@
 from collections import defaultdict
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
 
@@ -17,7 +17,7 @@ class DomainEvent:
         self.event_id = str(uuid4())
         self.event_type = event_type
         self.event_version = event_version
-        self.occurred_at = datetime.now(timezone.utc)
+        self.occurred_at = datetime.now(UTC)
         self.producer = producer
         self.correlation_id = correlation_id
         self.payload = payload

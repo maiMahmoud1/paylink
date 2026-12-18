@@ -1,19 +1,20 @@
 from pathlib import Path
+
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas import UserCreate, UserOut, WalletOut, MoneyRequest, ReconciliationOut
-from app.models import Wallet, LedgerEntry, ReconciliationItem
-from app.services.wallet import (
-    create_user,
-    top_up,
-    hold_funds,
-    capture_hold,
-    release_hold,
-    get_wallet_balances,
-)
+from app.models import LedgerEntry, ReconciliationItem, Wallet
+from app.schemas import MoneyRequest, ReconciliationOut, UserCreate, UserOut, WalletOut
 from app.services.reconciliation import reconcile_csv
+from app.services.wallet import (
+    capture_hold,
+    create_user,
+    get_wallet_balances,
+    hold_funds,
+    release_hold,
+    top_up,
+)
 
 router = APIRouter(tags=["Users, Wallet & Reconciliation"])
 
@@ -23,7 +24,7 @@ def register_user(payload: UserCreate, db: Session = Depends(get_db)):
     try:
         return create_user(db, **payload.model_dump())
     except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/wallets/{user_id}", response_model=WalletOut)
@@ -54,7 +55,7 @@ def wallet_top_up(user_id: int, payload: MoneyRequest, db: Session = Depends(get
             "held_balance": held,
         }
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/wallets/{user_id}/holds")
@@ -63,7 +64,7 @@ def wallet_hold(user_id: int, payload: MoneyRequest, db: Session = Depends(get_d
         hold_id = hold_funds(db, user_id, payload.amount, payload.reference)
         return {"hold_id": hold_id, "user_id": user_id, "payment_ref": payload.reference}
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/holds/{hold_id}/capture")
@@ -72,7 +73,7 @@ def capture_payment_hold(hold_id: int, db: Session = Depends(get_db)):
         capture_hold(db, hold_id)
         return {"hold_id": hold_id, "status": "captured"}
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/holds/{hold_id}/release")
@@ -81,7 +82,7 @@ def release_payment_hold(hold_id: int, db: Session = Depends(get_db)):
         release_hold(db, hold_id)
         return {"hold_id": hold_id, "status": "released"}
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/holds/{hold_id}/refund")
@@ -90,7 +91,7 @@ def refund_payment_hold(hold_id: int, db: Session = Depends(get_db)):
         release_hold(db, hold_id, refund=True)
         return {"hold_id": hold_id, "status": "refunded"}
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/wallets/{user_id}/ledger")
@@ -121,7 +122,7 @@ async def run_reconciliation(
         temp_path.write_bytes(content)
         return reconcile_csv(db, str(temp_path), biller_id=biller_id, batch_ref=batch_ref)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     finally:
         if temp_path.exists():
             temp_path.unlink()

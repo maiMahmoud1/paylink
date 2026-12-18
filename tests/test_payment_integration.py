@@ -278,3 +278,40 @@ def test_real_adapters_satisfy_wrapper_contract():
     with pytest.raises(ValueError):
         router.pay("AQUACO", Decimal(10), "PAY-1")  # AquaCo requires bill_reference
     client.close()
+
+
+
+def test_payment_api_duplicate_reference_returns_original_result(env):
+    payload = {
+        "user_id": 1,
+        "biller_code": "TOPUPNET",
+        "amount": "50.00",
+        "payment_ref": "PAY-IDEMPOTENCY-001",
+        "mobile_number": "01012345678",
+    }
+
+    first = env["api"].post("/api/v1/payments", json=payload)
+    second = env["api"].post("/api/v1/payments", json=payload)
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert second.json() == first.json()
+    assert len(env["wallet"].holds) == 1
+
+
+def test_payment_api_rejects_reused_reference_with_different_data(env):
+    payload = {
+        "user_id": 1,
+        "biller_code": "TOPUPNET",
+        "amount": "50.00",
+        "payment_ref": "PAY-IDEMPOTENCY-002",
+        "mobile_number": "01012345678",
+    }
+
+    first = env["api"].post("/api/v1/payments", json=payload)
+    changed = {**payload, "amount": "60.00"}
+    second = env["api"].post("/api/v1/payments", json=changed)
+
+    assert first.status_code == 201
+    assert second.status_code == 409
+    assert len(env["wallet"].holds) == 1

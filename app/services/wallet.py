@@ -1,17 +1,29 @@
-from datetime import datetime, timezone
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from decimal import Decimal
-from sqlalchemy import select, func
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import User, Wallet, LedgerEntry, Payment
 from app.config import (
     BASIC_DAILY_LIMIT,
-    VERIFIED_DAILY_LIMIT,
-    MIN_PAYMENT_AMOUNT,
     MAX_PAYMENT_AMOUNT,
+    MIN_PAYMENT_AMOUNT,
+    VERIFIED_DAILY_LIMIT,
 )
+from app.models import LedgerEntry, Payment, User, Wallet
 
 CENT = Decimal("0.01")
+
+
+@contextmanager
+def _transaction(db: Session):
+    try:
+        yield
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
 
 def money(value: Decimal | str | int) -> Decimal:
@@ -81,7 +93,7 @@ def top_up(db: Session, user_id: int, amount: Decimal, reference: str) -> Wallet
     if amount <= 0:
         raise ValueError("Amount must be positive")
 
-    with db.begin():
+    with _transaction(db):
         wallet = _locked_wallet(db, user_id)
         if db.scalar(
             select(LedgerEntry).where(
@@ -126,7 +138,7 @@ def check_payment_limit(db: Session, user_id: int, amount: Decimal) -> None:
         if user.verification_level == "verified"
         else BASIC_DAILY_LIMIT
     )
-    today_start = datetime.now(timezone.utc).replace(
+    today_start = datetime.now(UTC).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
 
@@ -150,7 +162,7 @@ def hold_funds(
     if amount <= 0:
         raise ValueError("Amount must be positive")
 
-    with db.begin():
+    with _transaction(db):
         wallet = _locked_wallet(db, user_id)
         user = db.get(User, user_id)
         if user is None or user.is_blocked:
@@ -205,7 +217,7 @@ def hold_funds(
 
 
 def capture_hold(db: Session, hold_id: int) -> None:
-    with db.begin():
+    with _transaction(db):
         hold = db.scalar(
             select(LedgerEntry)
             .where(
@@ -243,7 +255,7 @@ def capture_hold(db: Session, hold_id: int) -> None:
 
 
 def release_hold(db: Session, hold_id: int, refund: bool = False) -> None:
-    with db.begin():
+    with _transaction(db):
         hold = db.scalar(
             select(LedgerEntry)
             .where(

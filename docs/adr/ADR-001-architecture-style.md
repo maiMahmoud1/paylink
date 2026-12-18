@@ -1,35 +1,42 @@
-# ADR-001: Modular Monolith Architecture
+﻿# ADR-001: Modular Monolith Architecture
 
-- Status: Proposed for team review
-- Decision owner: Member 1 (shared architecture responsibility)
+- **Status:** Accepted
+- **Decision owner:** PayLink project team
+- **Decision date:** 2026-12-18
 
 ## Context
+PayLink combines wallet management, biller catalog, fees, fraud detection, payment processing, and external biller integrations. The project needs clear module boundaries without the operational overhead of independently deployed services.
 
-PayLink requires clear module ownership, reliable financial transactions, and a practical deployment for the student project.
+## Options considered
 
-## Options
+### Option A: Modular Monolith
+One deployable application containing modules with explicit service interfaces and event contracts.
 
-### Option A: Modular monolith
-
-Modules run in one application and communicate through explicit service interfaces and domain events.
-
-- Pros: simpler local deployment, one database transaction when needed, lower operational overhead.
-- Cons: module boundaries need discipline; scaling modules independently is limited.
+- Pros: simpler deployment, lower operational overhead, easier local integration and testing.
+- Cons: requires discipline around module boundaries; modules cannot scale independently.
 
 ### Option B: Microservices
+Each business module runs as an independently deployed service.
 
-Each module runs and deploys independently.
+- Pros: independent deployment and scaling; stronger runtime isolation.
+- Cons: distributed transactions, network failure handling, service discovery, and significantly more infrastructure.
 
-- Pros: independent scaling and deployment.
-- Cons: distributed transactions, more network failure modes, and more deployment complexity.
+### Option C: Traditional Layered Monolith without explicit module boundaries
+A single application organized mainly by technical layers.
+
+- Pros: simple initial structure.
+- Cons: business responsibilities can become mixed, increasing coupling as the project grows.
 
 ## Decision
-
-Use a modular monolith for the core system. Keep Accounts & Wallet behind service functions and API boundaries. Evolve Reconciliation and Notifications to event-driven processing as required by Phase 2.
+Use a **Modular Monolith implemented with layered architecture**. Keep business responsibilities within their modules and expose cross-module operations through service interfaces and defined event contracts.
 
 ## Consequences
+- Modules remain independently understandable and testable.
+- The application is deployed as one main API service.
+- Modules share the configured PostgreSQL database but must respect logical data ownership.
+- The current EventBus is in-process; it is not an external message broker.
+- Independent module deployment and scaling are not provided.
+- Future migration to distributed services would require additional infrastructure and distributed-consistency design.
 
-- Modules must not update another module's tables directly.
-- Cross-module operations use public service interfaces or events.
-- The team must document ownership of each table and event.
-- This ADR must be reviewed with the team because it is a shared architecture decision.
+## Verification
+The integrated application runs through Docker Compose. Module tests, integration tests, linting, and the Docker build are part of the project verification workflow.

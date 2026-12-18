@@ -13,7 +13,7 @@ class PaymentContext:
     mobile_number: str | None = None
     fee_amount: Decimal = Decimal("0.00")
     commission_amount: Decimal = Decimal("0.00")
-    hold_id: str | None = None
+    hold_id: int | str | None = None
     hold_released: bool = False
     status: str = "Initiated"
     failure_reason: str | None = None

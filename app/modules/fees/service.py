@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy import select
@@ -42,8 +42,8 @@ class FeeService:
         if ends_at <= starts_at:
             raise ValueError("Promotion end date must be after start date")
 
-        starts_utc = starts_at.astimezone(timezone.utc).replace(tzinfo=None)
-        ends_utc = ends_at.astimezone(timezone.utc).replace(tzinfo=None)
+        starts_utc = starts_at.astimezone(UTC).replace(tzinfo=None)
+        ends_utc = ends_at.astimezone(UTC).replace(tzinfo=None)
 
         promotion = Promotion(
             biller_id=biller_id,
@@ -75,7 +75,7 @@ class FeeService:
         if biller_id is None:
             return False
 
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        now = datetime.now(UTC).replace(tzinfo=None)
 
         stmt = select(Promotion).where(
             Promotion.biller_id == biller_id,

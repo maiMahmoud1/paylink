@@ -1,4 +1,6 @@
-from dataclasses import dataclass
+﻿from dataclasses import dataclass
+
+from app.core.events import DomainEvent
 
 
 @dataclass
@@ -18,10 +20,8 @@ class FakeWallet:
         self._counter += 1
         hold_id = f"HOLD-{self._counter}-{payment_ref}"
         self.holds[hold_id] = {
-            "user_id": user_id,
-            "amount": amount,
-            "payment_ref": payment_ref,
-            "state": "HELD",
+            "user_id": user_id, "amount": amount,
+            "payment_ref": payment_ref, "state": "HELD",
         }
         return hold_id
 
@@ -42,23 +42,12 @@ class FakeBiller:
         self.reason = reason
         self.calls: list[dict] = []
 
-    def pay(
-        self,
-        biller_code: str,
-        amount,
-        payment_ref: str,
-        bill_reference: str | None = None,
-        mobile_number: str | None = None,
-    ) -> FakeBillerResponse:
-        self.calls.append(
-            {
-                "biller_code": biller_code,
-                "amount": amount,
-                "payment_ref": payment_ref,
-                "bill_reference": bill_reference,
-                "mobile_number": mobile_number,
-            }
-        )
+    def pay(self, biller_code, amount, payment_ref, bill_reference=None, mobile_number=None):
+        self.calls.append({
+            "biller_code": biller_code, "amount": amount,
+            "payment_ref": payment_ref, "bill_reference": bill_reference,
+            "mobile_number": mobile_number,
+        })
         return FakeBillerResponse(status=self.status, reason=self.reason)
 
 
@@ -70,7 +59,21 @@ class FakeEventBus:
     def subscribe(self, event_type: str, handler) -> None:
         self.subscribers.setdefault(event_type, []).append(handler)
 
-    def publish(self, event: dict) -> None:
+    def publish(self, event) -> None:
+        if isinstance(event, DomainEvent):
+            payload = event.payload
+            event = {
+                "eventId": event.event_id,
+                "eventType": event.event_type,
+                "occurredAt": event.occurred_at.isoformat(),
+                "paymentRef": payload["payment_ref"],
+                "userId": payload["user_id"],
+                "billerCode": payload["biller_code"],
+                "amount": payload["amount"],
+                "feeAmount": payload["fee_amount"],
+                "commissionAmount": payload["commission_amount"],
+                "status": payload["status"],
+            }
         self.published_events.append(event)
         event_type = event.get("eventType")
         for handler in self.subscribers.get(event_type, []):
@@ -92,8 +95,6 @@ class FakeSmsGateway:
 
 
 class NotificationConsumer:
-    """Consumes payment events and retries SMS delivery without affecting payment status."""
-
     def __init__(self, sms_gateway: FakeSmsGateway, max_retries: int = 3):
         self.sms_gateway = sms_gateway
         self.max_retries = max_retries
@@ -115,21 +116,15 @@ class NotificationConsumer:
         for _ in range(self.max_retries):
             try:
                 self.sms_gateway.send_sms(user_id=event["userId"], message=message)
-                record = {
-                    "eventId": event_id,
-                    "paymentRef": event["paymentRef"],
-                    "status": "Sent",
-                }
+                record = {"eventId": event_id, "paymentRef": event["paymentRef"], "status": "Sent"}
                 self.records.append(record)
                 return record
             except (ConnectionError, TimeoutError, OSError, RuntimeError) as exc:
                 last_error = str(exc)
 
         record = {
-            "eventId": event_id,
-            "paymentRef": event["paymentRef"],
-            "status": "Undelivered",
-            "error": last_error,
+            "eventId": event_id, "paymentRef": event["paymentRef"],
+            "status": "Undelivered", "error": last_error,
         }
         self.records.append(record)
         return record

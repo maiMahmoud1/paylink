@@ -2,78 +2,73 @@
 
 ## 1. Purpose
 
-This document defines how PayLink handles biller communication timeouts and payment status retries.
+This policy defines request timeouts and payment status reconciliation behavior.
 
-The policy is designed to prevent duplicate payments and ensure that customer funds are not released before the biller's payment outcome is known.
+Its main safety objective is to prevent duplicate payments and avoid releasing customer funds while the biller's payment outcome is uncertain.
 
-## 2. Biller Request Timeout
+## 2. Request Timeout
 
-All synchronous requests to ElectroCo must use a timeout of 10 seconds.
+The shared timeout policy sets synchronous biller HTTP requests to 10 seconds.
 
-If a request exceeds this limit, the integration layer raises a `BillerTimeoutError`.
+The policy is used by the ElectroCo V1/V2, AquaCo, and TopUpNet adapters.
 
-The timeout applies to:
-- Bill inquiries.
-- Payment submissions.
-- Payment status queries.
+If HTTPX raises a timeout exception, the integration layer converts it into `BillerTimeoutError`.
 
 ## 3. Payment Timeout Handling
 
-If an ElectroCo payment submission times out, PayLink must treat the payment outcome as unknown.
+A timeout during payment submission does not prove that the biller rejected or failed to receive the payment.
 
-The expected payment behavior is:
+The implemented behavior is:
 
-1. Mark the payment as `Unknown`.
-2. Keep the customer's funds on hold.
-3. Inform the customer that the payment is still being processed.
-4. Do not automatically submit the same payment again.
-5. Query the biller's payment status to determine the final outcome.
-
-A timeout does not prove that the biller failed to receive the payment.
+1. The biller wrapper treats timeout and transport failures as `UNKNOWN`.
+2. The payment command keeps the customer's funds on hold.
+3. The payment is not automatically submitted again.
+4. The hold is not captured or released while the outcome remains unknown.
+5. The biller's `query_status` operation can be used to investigate the payment outcome.
 
 ## 4. Payment Status Retry Schedule
 
-When a payment outcome is unknown, the status should be queried according to this schedule:
+The configured retry delays are:
 
-| Attempt | Delay after previous event |
+| Attempt | Delay |
 |---|---:|
-| First status query | 1 minute |
-| Second status query | 5 minutes |
-| Third status query | 15 minutes |
+| First retry | 1 minute |
+| Second retry | 5 minutes |
+| Third retry | 15 minutes |
 
-A maximum of three scheduled status retries is defined by this policy.
+These values are exposed through `get_status_retry_delays()`.
 
-The current implementation exposes these retry delays as configuration constants. Automatic scheduling and execution of these queries have not yet been implemented.
+**Implementation limitation:** Automatic scheduling and execution of status queries are not implemented. The constants define the intended schedule but do not run background jobs.
 
-## 5. Final Payment Outcome
+## 5. Resolving an Unknown Payment
 
-After querying the biller:
+After a status query:
 
-- If the biller confirms successful payment, the payment should become `Completed`.
-- If the biller confirms that the payment was not made or was rejected, the payment should become `Failed` and the hold may be released.
-- If the outcome remains unknown, the payment must remain `Unknown` and the hold must not be released automatically.
+- `COMPLETED`: the payment can proceed through the successful completion flow.
+- `FAILED`: the payment can proceed through the failure flow and release its hold.
+- `PENDING` or `UNKNOWN`: keep the payment unresolved and do not release the hold.
 
-The payment lifecycle and hold-release transitions are handled by the Payment Processing module.
+The payment command and callback handling are responsible for the payment lifecycle and wallet hold transitions.
 
 ## 6. Safety Rules
 
-- Never automatically retry a payment submission after an ambiguous timeout.
-- Never release a customer hold while the payment outcome is unknown.
-- Use status queries to resolve uncertain payment outcomes.
-- Avoid duplicate charges by keeping payment submission separate from status-reconciliation operations.
+- Never automatically resubmit a payment after an ambiguous timeout.
+- Never release a hold while the payment outcome is unknown.
+- Use status queries to investigate uncertain payment outcomes.
+- Keep payment submission separate from status reconciliation.
+- Protect against duplicate callbacks and repeated settlement operations.
 
 ## 7. Implementation Status
 
-Currently implemented:
-- 10-second timeout for ElectroCo V1 and V2 requests.
+Implemented:
+- Shared 10-second HTTP request timeout.
 - Conversion of HTTPX timeout exceptions into `BillerTimeoutError`.
+- Mapping of biller timeout/transport failures to `UNKNOWN` in the payment flow.
+- Retaining wallet holds for `PENDING` and `UNKNOWN` outcomes.
+- Avoiding automatic payment resubmission after timeout.
 - Configured status retry delays of 60, 300, and 900 seconds.
-- Unit tests for timeout conversion and retry delay configuration.
+- Unit and integration tests for timeout and hold behavior.
 
-Pending integration:
-- Mapping `BillerTimeoutError` to the `Unknown` payment state.
-- Keeping the wallet hold when the payment is unknown.
-- Automatically scheduling and executing status queries.
-- Applying final payment state transitions through the Payment Processing module.
-
-These pending items require integration with the Payment Processing module.
+Not implemented:
+- Background scheduling and automatic execution of status retries.
+- A persistent retry queue or worker for unresolved payments.

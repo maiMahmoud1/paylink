@@ -1,70 +1,61 @@
-﻿# ADR 002: Data Ownership
+﻿# ADR-003: Logical Data Ownership
 
-## Status
-
-Proposed
+- **Status:** Accepted as a modular-monolith design rule
+- **Decision date:** 2026-12-18
 
 ## Context
+PayLink contains multiple business modules sharing one application and database. Without ownership rules, modules can become tightly coupled through direct updates to each other's data.
 
-PayLink is developed as a Modular Monolith with multiple business modules.
+## Options considered
 
-The system contains several modules, including:
+### Option A: Separate database for every module
+- Pros: strong physical isolation and independent database evolution.
+- Cons: operational overhead, distributed transactions, and unnecessary complexity for this project.
 
-- Biller Catalog
-- Fees and Commissions
-- Fraud Detection
-- Idempotency
-- Wallet Management
-- Payment Processing
-- Biller Integration
-- Notifications
+### Option B: One shared database with no ownership boundaries
+- Pros: simple queries and initial implementation.
+- Cons: modules can bypass each other's business rules and create hidden dependencies.
 
-Without clear data ownership, modules may directly modify data belonging to other modules. This can create tight coupling, inconsistent business rules, and difficulties during integration.
+### Option C: Shared database with logical module ownership
+- Pros: one manageable database while preserving responsibility boundaries.
+- Cons: requires discipline and public interfaces for cross-module operations.
 
 ## Decision
+Use **Option C**. The application uses a shared database, while each module remains responsible for its own business rules and data access.
 
-Each module is responsible for managing its own data and enforcing its own business rules.
+## Logical ownership
 
-The ownership is defined as follows:
+| Module | Logical responsibility |
+|---|---|
+| Biller Catalog | Biller and service definitions |
+| Fees and Commissions | Fee strategies, fee rules, promotions, and commission calculations |
+| Fraud Detection | Fraud rules, blocked-account checks, and attempt validation |
+| Wallet Management | Wallet balances, holds, and ledger operations |
+| Payment Processing | Payment orchestration and payment lifecycle |
+| Biller Integration | External biller communication and adapter configuration |
+| Reconciliation | Settlement comparison and mismatch reporting |
+| Notifications | Payment-related notification behavior where implemented |
 
-| Module | Owned Data | Responsibility |
-|---|---|---|
-| Biller Catalog | Billers and Services | Manages biller information, service definitions, required fields, and service availability. |
-| Fees and Commissions | Fee Strategies, Promotions, Commission Rules | Calculates transaction fees, applies promotions, and calculates agent commissions. |
-| Fraud Detection | Fraud Rules, Blocked Accounts, Attempt Records | Evaluates payment risk, enforces limits, and manages account blocking. |
-| Idempotency | Idempotency Keys and Request Records | Prevents duplicate processing and detects conflicting requests. |
-| Wallet Management | Wallets and Ledger Entries | Manages wallet balances and financial transaction records. |
-| Payment Processing | Payment Records and Payment Status | Coordinates payment lifecycle and processing operations. |
-| Biller Integration | Biller Connection Configurations | Handles communication with external billers. |
-| Notifications | Notification Records | Manages payment-related notifications. |
+This table describes logical responsibility. It does not imply that every module has a separate database, schema, or independently deployed service.
 
-## Integration Rules
-
-1. A module must not directly modify another module's owned data.
-2. Modules should interact through public service interfaces or defined event contracts.
-3. Each module is responsible for validating changes to its own data.
-4. Shared data access must be coordinated through the owning module.
-5. Payment-related events should communicate important state changes between modules without exposing internal implementation details.
+## Integration rules
+1. A module should not directly change another module's data while bypassing its public service operations.
+2. Cross-module operations should use public service interfaces or defined event contracts.
+3. Financial changes must preserve wallet and ledger invariants.
+4. Event consumers must account for duplicate delivery where applicable.
+5. Ownership changes must be reflected in the relevant documentation and tests.
 
 ## Consequences
 
 ### Positive
-
-- Clear responsibility for data and business rules.
-- Reduced coupling between modules.
-- Easier independent development and testing.
-- Safer integration between team members.
-- Better maintainability and future scalability.
+- Clear responsibility for business rules.
+- Reduced accidental coupling.
+- Easier module-level testing and maintenance.
 
 ### Negative
+- Cross-module operations require explicit interfaces.
+- Some workflows require coordination between multiple modules.
+- A shared database still requires careful transaction and concurrency handling.
 
-- Modules need clearly defined interfaces.
-- Some operations require coordination between multiple modules.
-- Event-based communication introduces additional complexity.
-- In-memory storage must eventually be replaced or supported by persistent storage.
-
-## Notes
-
-This decision defines logical data ownership within the Modular Monolith. It does not require separate databases for each module.
-
-The implementation should preserve module boundaries even when modules share the same database.
+## Scope and limitations
+This ADR defines logical ownership only. It does not claim physical database isolation or independent deployment. PostgreSQL is shared by the current Docker Compose application.

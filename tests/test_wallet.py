@@ -1,12 +1,14 @@
 from decimal import Decimal
+
 import pytest
+
 from app.services.wallet import (
-    create_user,
-    top_up,
-    hold_funds,
     capture_hold,
-    release_hold,
+    create_user,
     get_wallet_balances,
+    hold_funds,
+    release_hold,
+    top_up,
 )
 
 

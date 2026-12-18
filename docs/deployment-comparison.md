@@ -1,158 +1,101 @@
 ﻿# Deployment Comparison: Local vs AWS vs Microsoft Azure
 
 ## 1. Introduction
+PayLink is a FastAPI bill-payment and digital-wallet application implemented as a Modular Monolith.
 
-PayLink is a FastAPI-based bill payment and digital wallet system implemented using a Modular Monolith architecture.
+This document compares the current local Docker deployment with possible future AWS and Azure deployments.
 
-This document compares three deployment options:
+## 2. Current deployment: Local Docker Compose
 
-1. Local Deployment using Docker.
-2. Amazon Web Services (AWS).
-3. Microsoft Azure.
+The current development environment uses:
+- Docker and Docker Compose.
+- FastAPI application container.
+- PostgreSQL database container.
+- ElectroCo, AquaCo, and TopUpNet mock biller containers.
+- GitHub Actions for automated linting, tests, and Docker image build.
 
-The comparison considers cost, scalability, reliability, security, maintenance, and suitability for the PayLink project.
+### Current local endpoints
 
-## 2. Deployment Options
+| Component | Host endpoint |
+|---|---|
+| PayLink API | `http://localhost:8100` |
+| Swagger UI | `http://localhost:8100/docs` |
+| OpenAPI | `http://localhost:8100/openapi.json` |
+| Health | `http://localhost:8100/health` |
+| ElectroCo mock | `http://localhost:8101` |
+| AquaCo mock | `http://localhost:8102` |
+| TopUpNet mock | `http://localhost:8103` |
+| PostgreSQL | `localhost:5433` |
 
-### Option 1: Local Deployment
+The API connects to PostgreSQL through the Docker Compose service network. The database is not exposed using the same host port as the API.
 
-The application runs on a local machine or a dedicated server using Docker and Docker Compose.
+### Advantages
+- No cloud hosting subscription is required for local demonstrations.
+- Easy to run and debug.
+- Provides a repeatable container-based environment.
+- Suitable for development, integration testing, and project demonstration.
 
-**Suggested Components:**
-- Docker: Packages the FastAPI application.
-- Docker Compose: Runs the application and database together.
-- MySQL: Stores application data.
-- GitHub Actions: Runs automated tests and code quality checks.
+### Limitations
+- Availability depends on the host machine.
+- Scaling and failover are not configured as production infrastructure.
+- Backups, monitoring, and security updates require operational management.
+- The mock billers are for testing, not real payment processing.
 
-**Advantages:**
-- No cloud hosting subscription is required.
-- Full control over the deployment environment.
-- Easy to configure and debug during development.
-- Suitable for local development and demonstrations.
+## 3. Future option: Amazon Web Services
 
-**Disadvantages:**
-- Availability depends on the local machine or server.
-- Scaling requires additional infrastructure and manual configuration.
-- Backups and security updates must be managed manually.
-- Hardware or network failures can make the application unavailable.
-- Not ideal for a production payment system without additional infrastructure.
+Possible services:
+- Amazon ECS with AWS Fargate for container hosting.
+- Amazon ECR for container images.
+- Amazon RDS for PostgreSQL.
+- Application Load Balancer for inbound traffic.
+- CloudWatch for logs and monitoring.
+- AWS Secrets Manager for credentials.
 
-### Option 2: Amazon Web Services (AWS)
+Advantages include managed container hosting, database backup options, and integration with cloud monitoring and security services.
 
-AWS provides managed cloud infrastructure for deploying containerized applications.
+Disadvantages include configuration complexity, cloud costs, and the need to manage network permissions and infrastructure.
 
-**Suggested Components:**
-- Amazon ECS with AWS Fargate: Runs the FastAPI Docker container without managing servers.
-- Amazon ECR: Stores Docker images.
-- Amazon RDS for MySQL: Provides a managed relational database.
-- Application Load Balancer: Distributes incoming application traffic.
-- Amazon CloudWatch: Collects logs and monitoring metrics.
-- AWS Secrets Manager: Stores sensitive configuration and credentials.
-- GitHub Actions: Builds and deploys the application.
+## 4. Future option: Microsoft Azure
 
-**Advantages:**
-- Supports scalable container deployment.
-- Fargate removes the need to manage the underlying servers.
-- RDS provides managed database backups, patching, and recovery features.
-- Integrates with monitoring, networking, and security services.
-- Suitable for production workloads.
+Possible services:
+- Azure Container Apps for container hosting.
+- Azure Container Registry for images.
+- Azure Database for PostgreSQL Flexible Server.
+- Azure Monitor and Log Analytics for monitoring.
+- Azure Key Vault for secrets.
 
-**Disadvantages:**
-- Requires knowledge of several AWS services.
-- Configuration and infrastructure management can be complex.
-- Costs may increase with compute, database, networking, and storage usage.
-- Requires careful configuration of permissions and network access.
+Advantages include managed container hosting, scaling options, and integration with Azure identity and monitoring services.
 
-### Option 3: Microsoft Azure
+Disadvantages include cloud costs, configuration effort, and the need to manage database and network security.
 
-Azure provides managed container hosting and database services.
+## 5. Comparison
 
-**Suggested Components:**
-- Azure Container Apps: Runs the FastAPI Docker container.
-- Azure Container Registry (ACR): Stores Docker images.
-- Azure Database for MySQL Flexible Server: Provides a managed relational database.
-- Azure Monitor / Log Analytics: Collects application logs and monitoring data.
-- Azure Key Vault: Stores secrets and sensitive configuration.
-- GitHub Actions: Builds and deploys the application.
-
-**Advantages:**
-- Managed container hosting reduces infrastructure administration.
-- Supports automatic scaling based on application traffic.
-- Consumption plan supports scaling down to zero when configured.
-- Managed MySQL supports automated backups and high availability options.
-- Integrates with Microsoft's identity and monitoring ecosystem.
-
-**Disadvantages:**
-- Requires familiarity with Azure services and configuration.
-- Database and container resources still generate costs.
-- Advanced networking and security configuration may require additional effort.
-- Actual costs depend on region, resource configuration, and usage.
-
-## 3. Comparison Table
-
-| Criteria | Local Deployment | AWS | Microsoft Azure |
+| Criteria | Local Docker Compose | AWS | Azure |
 |---|---|---|---|
-| Initial Cost | Low | Low initial commitment | Low initial commitment |
-| Operating Cost | Hardware and electricity | Pay for used resources | Pay for used resources |
-| Scalability | Limited and manual | High | High |
-| Availability | Depends on local hardware | Managed availability options | Managed availability options |
-| Database Management | Manual | Managed through RDS | Managed through Azure Database |
-| Backups | Manual configuration | Managed database backups | Automated database backups |
-| Security | Managed by project team | Cloud security services | Cloud security services |
-| Maintenance | Mostly manual | Managed services reduce effort | Managed services reduce effort |
-| Docker Support | Yes | ECS and Fargate | Container Apps |
-| Production Suitability | Limited without extra infrastructure | High | High |
+| Initial setup | Simple | More complex | More complex |
+| Operating cost | Local hardware and electricity | Usage-based cloud costs | Usage-based cloud costs |
+| Scaling | Manual | Managed options | Managed options |
+| Database | PostgreSQL container | Managed PostgreSQL option | Managed PostgreSQL option |
+| Backups | Must be configured and verified | Managed options | Managed options |
+| Monitoring | Local logs and tools | CloudWatch | Azure Monitor |
+| Production suitability | Demonstration/development | Suitable with secure configuration | Suitable with secure configuration |
 
-## 4. Cost Considerations
+## 6. Cost considerations
+Exact cloud costs depend on region, compute sizing, database configuration, storage, networking, and traffic. Use the providers' pricing calculators before selecting a production configuration.
 
-Exact monthly costs cannot be determined without selecting a cloud region, compute size, database configuration, storage capacity, and expected traffic.
+## 7. Recommendation
+Local Docker Compose is appropriate for the current development, testing, and demonstration phase.
 
-- Local Deployment has no cloud usage bill, but requires hardware, electricity, internet connectivity, and maintenance.
-- AWS charges depend on the selected compute resources, database instance, storage, networking, and monitoring usage.
-- Azure Container Apps offers consumption-based pricing, including a monthly free grant for eligible resource consumption. Database and other services are billed separately.
+AWS and Azure are possible future hosting choices. A production decision should follow a deployment design covering availability, database backups, secrets, monitoring, network security, recovery, and expected traffic.
 
-Both cloud providers offer pay-as-you-go options, but actual costs must be estimated using their official pricing calculators before deployment.
+## 8. Deployment and rollback status
+The current CI workflow installs dependencies, runs Ruff, runs pytest with the configured coverage threshold, and builds a Docker image. It does **not** deploy the application to AWS, Azure, or a production environment.
 
-## 5. Security and Reliability Considerations
+No automated production rollback pipeline is currently claimed. A future deployment process should use versioned images, health checks, database migration planning, and a documented rollback procedure.
 
-For a payment system such as PayLink, deployment should include:
-
-- HTTPS for all external communication.
-- Secure storage of database credentials and API secrets.
-- Restricted database network access.
-- Regular database backups.
-- Application health checks and monitoring.
-- Authentication and authorization for administrative operations.
-- Protection against duplicate payment requests.
-- Logging of important payment and security events.
-
-Cloud hosting does not automatically guarantee application security. The project team remains responsible for secure application code and correct service configuration.
-
-## 6. Recommendation
-
-For the current development phase, Local Deployment using Docker Compose is recommended because it is simple, inexpensive, and suitable for development, testing, and demonstrations.
-
-For a future production deployment, both AWS and Azure are suitable options.
-
-Azure Container Apps is a practical choice for a relatively simple managed container deployment, while AWS ECS with Fargate provides a flexible container platform with a broad ecosystem of cloud services.
-
-The final cloud provider should be selected based on the team's experience, expected workload, required availability, deployment region, and estimated operating cost.
-
-## 7. Official References
-
-- AWS ECS Pricing:
-  https://aws.amazon.com/ecs/pricing/
-
-- AWS Fargate Pricing:
-  https://aws.amazon.com/fargate/pricing/
-
-- Amazon RDS Documentation:
-  https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/
-
-- Azure Container Apps Pricing:
-  https://azure.microsoft.com/en-us/pricing/details/container-apps/
-  https://azure.microsoft.com/en-us/pricing/details/container-apps/
-  https://azure.microsoft.com/en-us/pricing/details/container-apps/
-
-- Azure Database for MySQL:
-  https://learn.microsoft.com/en-us/azure/mysql/flexible-server/overview
+## 9. Official references
+- AWS ECS: https://aws.amazon.com/ecs/
+- AWS Fargate: https://aws.amazon.com/fargate/
+- Amazon RDS for PostgreSQL: https://aws.amazon.com/rds/postgresql/
+- Azure Container Apps: https://azure.microsoft.com/en-us/products/container-apps/
+- Azure Database for PostgreSQL: https://azure.microsoft.com/en-us/products/postgresql/

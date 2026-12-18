@@ -1,20 +1,14 @@
-import uuid
-from datetime import UTC, datetime
-
-from .commands.base import PaymentContext
+﻿from app.core.events import build_payment_event
 
 
 class PaymentCallbackHandler:
-    """Idempotent handler for asynchronous provider callbacks (e.g., /api/v1/webhooks/topupnet)."""
-
     def __init__(self, wallet_client, event_bus):
         self.wallet_client = wallet_client
         self.event_bus = event_bus
 
-    def handle(self, ctx: PaymentContext, status: str, reason: str | None = None) -> PaymentContext:
+    def handle(self, ctx, status, reason=None):
         normalized = status.strip().upper()
 
-        # Idempotency guard: ignore duplicate callbacks for finalized payments
         if ctx.status in ("Completed", "Failed"):
             return ctx
 
@@ -44,21 +38,15 @@ class PaymentCallbackHandler:
             ctx.failure_reason = reason
         return ctx
 
-    def _publish_event(self, ctx: PaymentContext, event_type: str) -> None:
-        self.event_bus.publish(
-            {
-                "eventId": str(uuid.uuid4()),
-                "eventType": event_type,
-                "occurredAt": datetime.now(UTC).isoformat(),
-                "paymentRef": ctx.payment_ref,
-                "billReference": ctx.bill_reference,
-                "mobileNumber": ctx.mobile_number,
-                "userId": ctx.user_id,
-                "billerCode": ctx.biller_code,
-                "amount": f"{ctx.amount:.2f}",
-                "feeAmount": f"{ctx.fee_amount:.2f}",
-                "commissionAmount": f"{ctx.commission_amount:.2f}",
-                "status": ctx.status,
-                "failureReason": ctx.failure_reason,
-            }
+    def _publish_event(self, ctx, event_type):
+        event = build_payment_event(
+            event_type=event_type,
+            payment_ref=ctx.payment_ref,
+            user_id=ctx.user_id,
+            biller_code=ctx.biller_code,
+            amount=ctx.amount,
+            fee_amount=ctx.fee_amount,
+            commission_amount=ctx.commission_amount,
+            status=ctx.status,
         )
+        self.event_bus.publish(event)

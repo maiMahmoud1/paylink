@@ -1,6 +1,9 @@
+﻿from typing import ClassVar
+
+
 class PaymentState:
     name = "Base"
-    allowed: set[str] = set()
+    allowed: ClassVar[frozenset[str]] = frozenset()
 
     def transition(self, target: str) -> "PaymentState":
         if target not in self.allowed:
@@ -10,27 +13,27 @@ class PaymentState:
 
 class Initiated(PaymentState):
     name = "Initiated"
-    allowed = {"FundsHeld", "Rejected"}
+    allowed = frozenset({"FundsHeld", "Rejected"})
 
 
 class FundsHeld(PaymentState):
     name = "FundsHeld"
-    allowed = {"SentToBiller", "Failed"}
+    allowed = frozenset({"SentToBiller", "Failed"})
 
 
 class SentToBiller(PaymentState):
     name = "SentToBiller"
-    allowed = {"Completed", "Failed", "Unknown"}
+    allowed = frozenset({"Completed", "Failed", "Unknown"})
 
 
 class Unknown(PaymentState):
     name = "Unknown"
-    allowed = {"Completed", "Failed"}
+    allowed = frozenset({"Completed", "Failed"})
 
 
 class Failed(PaymentState):
     name = "Failed"
-    allowed = {"Refunded"}
+    allowed = frozenset({"Refunded"})
 
 
 class Completed(PaymentState):
@@ -64,4 +67,4 @@ def state_for(name: str) -> PaymentState:
     try:
         return STATE_TYPES[name]()
     except KeyError:
-        raise ValueError(f"Unknown payment state: {name}")
+        raise ValueError(f"Unknown payment state: {name}") from None

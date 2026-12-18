@@ -24,7 +24,7 @@ def calculate_fee(data: FeeRequest, db: Session = Depends(get_db)):
             data.biller_id,
         )
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.post("/promotions", response_model=PromotionOut, status_code=201)
@@ -37,7 +37,7 @@ def create_promotion(data: PromotionCreate, db: Session = Depends(get_db)):
             data.ends_at,
         )
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.post("/commission/calculate")

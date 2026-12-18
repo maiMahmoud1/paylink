@@ -1,90 +1,190 @@
-# PayLink — Integrated Project
+# PayLink – Integrated Payment Platform
 
-This is the combined Phase 2 codebase from the four members. Original source filenames and module paths are retained.
+PayLink is a modular payment platform that allows customers to pay utility bills and mobile top-ups through external biller integrations.
 
-## Included components
-- **Member 1:** Accounts, wallets, ledger, holds, refunds and reconciliation.
-- **Member 2:** Biller catalog, fee calculation, fraud checks, idempotency and domain events.
-- **Member 3:** AquaCo, ElectroCo (v1/v2), TopUpNet adapters, timeout policies, mock billers and callbacks.
-- **Member 4:** Payment commands/invoker, payment state handling, callback processing and biller routing/wrapping.
+This repository combines the four Phase 2 project contributions into one integrated application.
 
-## Run on Windows (PowerShell)
+## 1. Features
 
-Requirements: Python 3.11 or newer.
+- Customer accounts and wallet management.
+- Wallet balance, ledger entries, payment holds and releases.
+- Biller catalog and biller service configuration.
+- Fee calculation and commission handling.
+- Fraud validation rules.
+- Payment processing using Command and Adapter patterns.
+- Payment status handling and callback processing.
+- Duplicate callback protection.
+- Payment reconciliation.
+- ElectroCo API V2 integration with HMAC request authentication.
+- AquaCo SOAP integration.
+- TopUpNet REST integration.
+- Mock services for all three billers.
+- FastAPI endpoints and interactive OpenAPI documentation.
 
-1. Extract the ZIP.
-2. Open PowerShell inside the extracted `paylink_integrated` folder.
-3. Create and activate a virtual environment:
+## 2. Architecture
 
-```powershell
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-```
+PayLink follows a modular monolith architecture.
 
-If activation is blocked in PowerShell:
+Main modules:
 
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.venv\Scripts\Activate.ps1
-```
+| Module | Responsibility |
+|---|---|
+| Accounts and Wallet | Accounts, balances, ledger and fund holds |
+| Biller Catalog | Biller registration and service configuration |
+| Fees | Customer fees and commissions |
+| Fraud | Payment validation rules |
+| Payment | Payment commands, lifecycle and callbacks |
+| Integrations | External biller communication |
+| Reconciliation | Payment and settlement consistency checks |
 
-4. Install dependencies:
+The application uses an in-process event bus for domain events and module communication. It does not currently require an external message broker such as RabbitMQ or Kafka.
 
-```powershell
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
+PostgreSQL is used by the Docker Compose deployment.
 
-5. Start the API:
+## 3. Prerequisites
 
-```powershell
-uvicorn app.main:app --reload
-```
+- Docker Desktop installed and running.
+- Docker Compose support.
+- Git (optional, if cloning the repository).
 
-For convenience, Windows users can double-click `run_local.bat`; it creates the virtual environment, installs dependencies, and starts the API.
+## 4. Run the Complete Project
 
-The default local database is SQLite. The app creates its mapped tables automatically on first startup in `paylink.db`; no MySQL installation is needed just to start the API.
+Open PowerShell in the repository directory:
+
+    cd paylink-repo
+
+Start the API, PostgreSQL database and three mock billers:
+
+    docker compose up -d --build
+
+The API waits for PostgreSQL to become healthy before starting.
+
+### Service URLs
+
+| Service | URL |
+|---|---|
+| PayLink API | http://localhost:8100 |
+| Swagger UI | http://localhost:8100/docs |
+| OpenAPI JSON | http://localhost:8100/openapi.json |
+| Health Check | http://localhost:8100/health |
+| ElectroCo Mock | http://localhost:8101 |
+| AquaCo Mock | http://localhost:8102 |
+| TopUpNet Mock | http://localhost:8103 |
+| PostgreSQL | localhost:5433 |
+
+Each mock biller also exposes its own FastAPI documentation at `/docs`.
+
+### Verify the API
 
 Open:
-- API: http://127.0.0.1:8000
-- Swagger UI: http://127.0.0.1:8000/docs
-- Health check: http://127.0.0.1:8000/health
 
-## Run mock billers (optional)
+    http://localhost:8100/health
 
-Run each command in a separate PowerShell terminal after activating `.venv`:
+A healthy response should look like:
 
-```powershell
-uvicorn mock_billers.electroco.main:app --reload --port 8001
-```
+    {"status":"healthy","message":"PayLink API is running"}
 
-```powershell
-uvicorn mock_billers.aquaco.main:app --reload --port 8002
-```
+Use Swagger UI to explore and execute the available API endpoints.
 
-```powershell
-uvicorn mock_billers.topupnet.main:app --reload --port 8003
-```
+### Stop the Services
 
-## Tests
+    docker compose down
 
-```powershell
-pytest -q
-```
+The PostgreSQL data volume is persistent. Stopping the containers does not automatically delete database data.
 
-The current submitted test suite is not fully passing: during the preparation check, 132 tests passed and 45 failed. The failures include mismatches between some test expectations and the current service method signatures/routes, plus transaction handling in wallet tests. The API startup and health endpoint were checked successfully, but this does not mean every workflow is complete.
+## 5. Configuration
 
-## Database configuration
+The Docker Compose configuration supplies the following integration settings:
 
-For local development, the default is `sqlite:///./paylink.db`. To use MySQL instead, install/use the configured MySQL server and set `DATABASE_URL` before starting the API, for example:
+- PostgreSQL connection string.
+- ElectroCo V2 base URL and test credentials.
+- AquaCo base URL.
+- TopUpNet base URL.
+- ElectroCo API version set to `v2`.
 
-```powershell
-$env:DATABASE_URL = "mysql+pymysql://USER:PASSWORD@localhost:3306/paylink"
-uvicorn app.main:app --reload
-```
+The ElectroCo V2 integration uses HMAC-SHA256 request signing.
 
-The original MySQL schema is in `db/migrations/0001_init_schema.sql`. Review the schema against the ORM models before applying it to a shared database.
+Do not use the included mock credentials in a production environment.
 
-## Integration note
+## 6. Run Tests Locally
 
-The current FastAPI entry point registers the Accounts/Wallet, Biller Catalog, Fees, Fraud, Idempotency and TopUpNet callback routers. Payment-processing classes and adapters are included in the codebase, but their complete production dependency wiring (Wallet/Fee/Fraud clients and event bus) still needs to be configured and end-to-end tested. Do not treat this package as production-ready until those checks pass.
+Create and activate a virtual environment:
+
+    py -m venv .venv
+    .venv\Scripts\Activate.ps1
+
+Install dependencies:
+
+    python -m pip install -r requirements.txt
+
+Run the test suite:
+
+    python -m pytest -q
+
+Run lint checks:
+
+    python -m ruff check app tests
+
+Run domain module coverage:
+
+    python -m pytest --cov=app.modules --cov-report=term-missing --cov-fail-under=70
+
+### PostgreSQL Concurrency Test
+
+The concurrency test requires PostgreSQL.
+
+For the local Docker Compose database:
+
+    $env:PAYLINK_TEST_DATABASE_URL = "postgresql+psycopg2://paylink:paylink123@localhost:5433/paylink_concurrency_test"
+    python -m pytest tests/test_postgres_concurrency.py -q
+
+The test verifies that two simultaneous wallet holds cannot spend more than the available balance.
+
+## 7. Continuous Integration
+
+The GitHub Actions workflow performs:
+
+1. Python environment setup.
+2. Dependency installation.
+3. Ruff lint checks.
+4. Automated tests with domain coverage enforcement.
+5. PostgreSQL-backed concurrency testing.
+6. Docker image build.
+
+The workflow validates the application but does not currently deploy it to a production environment.
+
+## 8. Test Results
+
+Latest local verification:
+
+- 179 tests passed.
+- 1 PostgreSQL concurrency test passed separately.
+- 1 test skipped in the full suite because the PostgreSQL test environment variable was not set during that run.
+- Domain module coverage: 90.60%.
+- Ruff: all checks passed.
+
+The PostgreSQL concurrency test was subsequently executed against the Docker PostgreSQL database and passed.
+
+These are local verification results, not a claim that the remote GitHub Actions workflow has passed.
+
+## 9. Important Implementation Limitations
+
+- Payment status retry delays are configured, but automatic background scheduling and execution are not implemented.
+- The payment event bus is in-process rather than backed by a distributed message broker.
+- Payment service idempotency currently relies on in-memory state and is not durable across process restarts or multiple application workers.
+- The included credentials and mock billers are for development and testing.
+- Production deployment, monitoring and operational recovery procedures require additional configuration.
+
+## 10. Project Documentation
+
+Additional technical documentation is available in the `docs/` directory:
+
+- Architecture decisions: `docs/adr/`
+- Design patterns: `docs/design-patterns.md` and `docs/patterns/`
+- Database design: `docs/database-design.md`
+- Biller API contracts: `docs/`
+- Performance report: `docs/performance_report.md`
+- Timeout and retry policy: `docs/timeout_retry_policy.md`
+- Testing guide: `docs/testing.md`
+- Deployment comparison: `docs/deployment-comparison.md`
+- AI prompt log: `docs/prompt-log.md`

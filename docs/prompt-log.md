@@ -25,3 +25,24 @@ Several entries required human correction rather than direct acceptance. In part
 4. The refund sequence was reviewed and corrected to address duplicate refunds, Unknown-status protection, support approval, and audit logging.
 5. The CI workflow initially failed when running `pytest` directly, so the test command was changed to `python -m pytest`.
 
+## Phase 2 – Integration and Verification Log
+
+The following entries summarize AI-assisted work performed during the Phase 2 integration and verification period. They are retrospective summaries of the work carried out, not verbatim chat transcripts.
+
+| # | Date | Author | Stage | Tool and model | Prompt / task | Summary of answer | Verdict |
+|---|---|---|---|---|---|---|---|
+| 9 | 2026-12-18 | Member 4 – Mai Mahmoud | Integration Review | ChatGPT GPT-6 | Review the integrated PayLink repository and identify inconsistencies between the implemented modules, architecture documents, and actual runtime behavior. | The review distinguished implemented behavior from planned architecture, including the modular-monolith structure and the in-process EventBus. | **Accepted with corrections** – Documentation was aligned with the implementation instead of claiming unimplemented infrastructure. |
+| 10 | 2026-12-18 | Member 4 – Mai Mahmoud | Timeout and Retry Policy | ChatGPT GPT-6 | Review biller timeout handling and document the shared timeout, UNKNOWN outcome, wallet-hold behavior, and retry limitations. | The review confirmed a shared 10-second timeout and clarified that timeout/transport failures map to UNKNOWN while the hold is retained. Retry delay constants exist, but no automatic retry scheduler is implemented. | **Accepted** – The timeout policy documentation was updated to state the implemented behavior and its limitations. |
+| 11 | 2026-12-18 | Member 4 – Mai Mahmoud | Payment Idempotency | ChatGPT GPT-6 | Review duplicate payment-reference handling and add tests for identical repeated requests and conflicting reuse of a reference. | Payment service checks an existing reference and returns the original result for matching request data; conflicting reuse is rejected. API tests cover both cases. | **Accepted with limitation** – The behavior is process-local and is not claimed to provide durable cross-worker idempotency. |
+| 12 | 2026-12-18 | Member 4 – Mai Mahmoud | Testing and Coverage | ChatGPT GPT-6 | Run the project lint and test suite, measure module coverage, and verify the PostgreSQL concurrency test separately. | The recorded verification produced 179 passing tests, 1 skipped test, 90.60% module coverage, and a separate passing PostgreSQL concurrency test. Ruff passed. | **Accepted** – Results were recorded with the separate concurrency test distinguished from the main suite. |
+| 13 | 2026-12-18 | Member 4 – Mai Mahmoud | Documentation and Delivery Review | ChatGPT GPT-6 | Compare ADRs, deployment documentation, performance results, and prompt log against the actual integrated implementation. | The review identified inaccurate broker claims, a database-engine mismatch, duplicate architecture documentation, and a difference between the historical performance-test port and current Compose mapping. | **Accepted with corrections** – The documents were revised while preserving historical measurements and explicitly stating implementation limitations. |
+
+## Phase 2 Review Notes
+
+The following AI-assisted recommendations or assumptions were not accepted without verification:
+
+1. **External message broker assumption:** The documentation described a broker container, but the integrated code uses an in-process EventBus. The ADR was corrected to describe the actual implementation.
+2. **Automatic retry assumption:** Retry delay constants exist, but no automatic retry scheduler was found. The timeout documentation now states this limitation.
+3. **Durable idempotency assumption:** Duplicate-reference handling is process-local. It is not documented as durable across restarts or multiple workers.
+4. **Production deployment assumption:** The CI workflow builds and tests the project but does not deploy it. The deployment comparison now states this explicitly.
+5. **Performance endpoint assumption:** The historical measurement used host port 8003, while the current Compose mapping uses 8103. The report preserves the original measurement and explains the mapping difference.

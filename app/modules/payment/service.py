@@ -16,6 +16,12 @@ TOPUPNET_STATUS_MAP = {
 TOPUPNET_TRANSACTION_PREFIX = "TOPUP-"
 
 
+class PaymentConflictError(ValueError):
+    """Raised when a payment reference is reused with different data."""
+
+
+
+
 def payment_ref_from_topupnet_transaction(transaction_id: str) -> str:
     """TopUpNet transaction ids are TOPUP-<payment_ref> (see TopUpNetAdapter)."""
     if transaction_id.startswith(TOPUPNET_TRANSACTION_PREFIX):
@@ -75,6 +81,21 @@ class PaymentService:
             event_bus=self.event_bus,
         )
         with self._lock:
+            existing = self.store.get(payment_ref)
+            if existing is not None:
+                same_request = (
+                    existing.user_id == ctx.user_id
+                    and existing.biller_code == ctx.biller_code
+                    and existing.amount == ctx.amount
+                    and existing.bill_reference == ctx.bill_reference
+                    and existing.mobile_number == ctx.mobile_number
+                )
+                if not same_request:
+                    raise PaymentConflictError(
+                        "Payment reference already used with different payment data"
+                    )
+                return existing
+
             self.store.save(ctx)
             return self.invoker.run(command)
 

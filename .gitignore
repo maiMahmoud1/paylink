@@ -1,17 +1,20 @@
-# Python
+﻿docker-compose.yml.before-isolated.bak
+docs/prompt-log.md.before-rebuild.bak
+fix_tests.py
+patch_remaining_tests.py
+repair_tests.py
+paylink_backup_20261218_020512.db
+tests/test_events.py.bak
+
+# Local Python environment and generated files
+.venv/
 __pycache__/
 *.py[cod]
-*.pyo
-
-# Virtual environments
-.venv/
-venv/
-
-# Test and coverage
-.pytest_cache/
 .coverage
-htmlcov/
+.pytest_cache/
+.ruff_cache/
 
-# IDE
-.vscode/
-.idea/
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
