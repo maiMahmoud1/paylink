@@ -91,16 +91,16 @@ def _ensure_member2_stubs():
 
 
 @pytest.fixture
-def member2_services():
+def member2_services(isolated_test_database):
     _ensure_member2_stubs()
     from app.modules.fees.service import FeeService
     from app.modules.fraud.service import FraudService
 
-    return FeeService(), FraudService()
+    return FeeService(), FraudService(), isolated_test_database
 
 
 def test_hard_case_3_aquaco_failure_releases_hold_and_publishes_failed_event(member2_services):
-    fee_svc, fraud_svc = member2_services
+    fee_svc, fraud_svc, session_factory = member2_services
     wallet = FakeWallet()
     biller = FakeBiller(status="FAILED", reason="AQUACO_ERROR")
     bus = FakeEventBus()
@@ -118,7 +118,7 @@ def test_hard_case_3_aquaco_failure_releases_hold_and_publishes_failed_event(mem
     cmd = PayBillCommand(
         context=ctx,
         fraud_client=FraudServiceAdapter(fraud_svc, verification_level="basic"),
-        fee_client=FeeServiceAdapter(fee_svc),
+        fee_client=FeeServiceAdapter(fee_svc, session_factory=session_factory),
         wallet_client=wallet,
         biller_client=biller,
         event_bus=bus,
@@ -142,7 +142,7 @@ def test_hard_case_3_aquaco_failure_releases_hold_and_publishes_failed_event(mem
 
 
 def test_hard_case_5_sms_outage_does_not_fail_completed_payment_and_marks_undelivered(member2_services):
-    fee_svc, fraud_svc = member2_services
+    fee_svc, fraud_svc, session_factory = member2_services
     wallet = FakeWallet()
     biller = FakeBiller(status="COMPLETED")
     bus = FakeEventBus()
@@ -160,7 +160,7 @@ def test_hard_case_5_sms_outage_does_not_fail_completed_payment_and_marks_undeli
     cmd = PayBillCommand(
         context=ctx,
         fraud_client=FraudServiceAdapter(fraud_svc, verification_level="basic"),
-        fee_client=FeeServiceAdapter(fee_svc),
+        fee_client=FeeServiceAdapter(fee_svc, session_factory=session_factory),
         wallet_client=wallet,
         biller_client=biller,
         event_bus=bus,
@@ -182,7 +182,7 @@ def test_hard_case_5_sms_outage_does_not_fail_completed_payment_and_marks_undeli
 
 
 def test_unknown_biller_response_keeps_hold_and_sets_unknown_status(member2_services):
-    fee_svc, fraud_svc = member2_services
+    fee_svc, fraud_svc, session_factory = member2_services
     wallet = FakeWallet()
     biller = FakeBiller(status="UNKNOWN", reason="UPSTREAM_TIMEOUT")
     bus = FakeEventBus()
@@ -197,7 +197,7 @@ def test_unknown_biller_response_keeps_hold_and_sets_unknown_status(member2_serv
     cmd = PayBillCommand(
         context=ctx,
         fraud_client=FraudServiceAdapter(fraud_svc, verification_level="basic"),
-        fee_client=FeeServiceAdapter(fee_svc),
+        fee_client=FeeServiceAdapter(fee_svc, session_factory=session_factory),
         wallet_client=wallet,
         biller_client=biller,
         event_bus=bus,
@@ -214,7 +214,7 @@ def test_unknown_biller_response_keeps_hold_and_sets_unknown_status(member2_serv
 
 
 def test_compensate_is_idempotent_and_never_releases_hold_twice(member2_services):
-    fee_svc, fraud_svc = member2_services
+    fee_svc, fraud_svc, session_factory = member2_services
     wallet = FakeWallet()
     biller = FakeBiller(status="FAILED", reason="AQUACO_ERROR")
     bus = FakeEventBus()
@@ -229,7 +229,7 @@ def test_compensate_is_idempotent_and_never_releases_hold_twice(member2_services
     cmd = PayBillCommand(
         context=ctx,
         fraud_client=FraudServiceAdapter(fraud_svc, verification_level="basic"),
-        fee_client=FeeServiceAdapter(fee_svc),
+        fee_client=FeeServiceAdapter(fee_svc, session_factory=session_factory),
         wallet_client=wallet,
         biller_client=biller,
         event_bus=bus,
@@ -263,7 +263,7 @@ def test_notification_consumer_ignores_duplicate_event_ids():
     assert second["status"] == "DuplicateIgnored"
     assert len(sms_gateway.sent_messages) == 1
 def test_biller_wrapper_timeout_keeps_hold_as_unknown(member2_services):
-    fee_svc, fraud_svc = member2_services
+    fee_svc, fraud_svc, session_factory = member2_services
     wallet = FakeWallet()
     bus = FakeEventBus()
 
@@ -284,7 +284,7 @@ def test_biller_wrapper_timeout_keeps_hold_as_unknown(member2_services):
     cmd = PayBillCommand(
         context=ctx,
         fraud_client=FraudServiceAdapter(fraud_svc, verification_level="basic"),
-        fee_client=FeeServiceAdapter(fee_svc),
+        fee_client=FeeServiceAdapter(fee_svc, session_factory=session_factory),
         wallet_client=wallet,
         biller_client=BillerClientWrapper(TimeoutBillerAdapter()),
         event_bus=bus,
